@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RhyvoqDatabase } from "../src/storage/database.js";
 
@@ -86,5 +89,47 @@ describe("Rhyvoq SQLite persistence", () => {
     })).toThrow();
 
     database.close();
+  });
+
+  it("preserves the active execution and idempotency guards across reopen", () => {
+    const directory = mkdtempSync(join(tmpdir(), "rhyvoq-database-"));
+    const filename = join(directory, "rhyvoq.sqlite");
+    const first = new RhyvoqDatabase(filename);
+    const incident = first.createIncident(incidentInput);
+    first.createExecution({
+      incidentId: incident.id,
+      executorAddress: incidentInput.redeemer,
+      mode: "manual",
+      status: "PREPARED",
+    });
+    const reservation = first.reserveOperation({
+      operationKey: "restart-safe-operation",
+      operationId: "restart-safe-id",
+      operation: "/test",
+      incidentId: incident.id,
+      stateFrom: incident.status,
+    });
+    expect(reservation.created).toBe(true);
+    first.close();
+
+    const reopened = new RhyvoqDatabase(filename);
+    expect(reopened.getIncidentById(incident.id).feeUBA).toBe(0n);
+    expect(() => reopened.createExecution({
+      incidentId: incident.id,
+      executorAddress: incidentInput.redeemer,
+      mode: "manual",
+      status: "CONFIRMED",
+    })).toThrow();
+    const replay = reopened.reserveOperation({
+      operationKey: "restart-safe-operation",
+      operationId: "different-id",
+      operation: "/test",
+      incidentId: incident.id,
+      stateFrom: incident.status,
+    });
+    expect(replay.created).toBe(false);
+    expect(replay.operation.operationId).toBe("restart-safe-id");
+    reopened.close();
+    rmSync(directory, { recursive: true, force: true });
   });
 });

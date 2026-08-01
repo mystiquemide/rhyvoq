@@ -187,3 +187,7 @@ Composition root and durable runtime wiring committed as 2ee2406 and pushed. The
 ### 2026-08-01 16:12 UTC | Audit remediation checkpoint 2
 
 Protocol and evidence hardening added. feeUBA is persisted and subtracted from valueUBA for XRPL matching and FDC requests, destinationAddressHash is derived from the incident address, confirmed proofs are validated before storage, nested XRPL errors are surfaced, and failed executions are excluded from RedemptionDefault evidence. CI, MIT license, curl smoke documentation, and protocol semantics references added. Validation: pnpm typecheck, pnpm build, and pnpm test passed with 61 tests.
+
+### 2026-08-01 16:13 UTC | Audit remediation checkpoint 3
+
+Live built-server smoke passed on port 3310 with a file-backed SQLite database. GET /health returned service status and Coston2/manual configuration, POST /fixtures/redemption persisted incident 1, structured operation logging emitted JSON, and an invalid incident POST returned HTTP 400 without an unhandled hook error. Restart-safety coverage now proves the active execution index and idempotency reservation survive database reopen. Validation: pnpm typecheck, pnpm build, and pnpm test passed with 62 tests.
