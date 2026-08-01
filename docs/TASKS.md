@@ -79,11 +79,11 @@ Done when: Deadline, request ID, proof, network, and duplicate-execution invaria
 
 ## Backend and providers
 
-Task 10: Create SQLite schema and repositories  
+Task 10: Create SQLite schema and repositories
 Owner: Backend  
 Complexity: M  
 Depends on: Task 3  
-Status: TODO  
+Status: DONE
 Done when: Incidents, payment checks, proof requests, and executions persist and unique constraints work.
 
 Task 11: Build redemption event ingestion  

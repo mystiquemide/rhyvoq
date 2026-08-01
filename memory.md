@@ -95,6 +95,10 @@ Task 8 passed. The builder encodes the official nested `ReferencedPaymentNonexis
 
 Task 9 passed. Pure guards now enforce Coston2, the verified Asset Manager target, matching active request state, proof/payment alignment, both FDC deadline conditions, XRP proof settings, and duplicate-execution protection. Build and 20 tests passed.
 
+### 2026-08-01 | SQLite persistence
+
+Task 10 passed. Node's built-in `node:sqlite` now stores incidents, payment checks, proof requests, and executions. Big protocol values round-trip through text storage as bigint, foreign keys are enabled, incident identity is unique, and one active execution is enforced. Build and 23 tests passed.
+
 ### 2026-08-01 14:12 UTC | FXRP contract verification
 
 Task 6 passed. Official Coston2 FXRP Asset Manager and FTestXRP addresses, deployed bytecode, read functions, and RedemptionRequested plus RedemptionDefault event ABI verified. pnpm build, 10 Vitest tests, and live pnpm verify:fxrp passed.
@@ -110,3 +114,7 @@ Task 8 passed. Typed redemptionPaymentDefault calldata builder added with offici
 ### 2026-08-01 14:29 UTC | Protocol state invariants
 
 Task 9 passed. Pure execution guards cover chain, target, request ID, active state, proof matching, both deadlines, XRP source-address settings, and duplicate execution. pnpm build and 20 Vitest tests passed.
+
+### 2026-08-01 14:34 UTC | SQLite persistence
+
+Task 10 passed. Node built-in SQLite schema and repositories added for incidents, payment checks, proof requests, and executions. Bigint round-trips, foreign keys, identity uniqueness, and one active execution verified. pnpm build and 23 Vitest tests passed.
