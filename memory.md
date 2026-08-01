@@ -199,3 +199,7 @@ Closed the durable idempotency fallback edge case by using a fresh UUID whenever
 ### 2026-08-01 16:24 UTC | Operator credential setup
 
 Generated a fresh local Coston2 operator wallet. The private key is stored only in the ignored .env with mode 600; the public address was verified against the key. Public Coston2 RPC, XRPL Testnet RPC, and development FDC verifier settings were added to .env and the safe template. Node env-file loading was added to start, dev, and verification scripts. Validation: pnpm verify:network returned Coston2 chain ID 114, the built server loaded .env, and /health reported all three providers configured. Faucet funding is pending.
+
+### 2026-08-01 16:27 UTC | Coston2 operator funding
+
+The generated operator address was funded from the Coston2 faucet. Read-only RPC verification returned a balance of 100 C2FLR at the latest block. The private key remains only in the ignored local .env.
