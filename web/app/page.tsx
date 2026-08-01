@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { fetchHealth } from "@/lib/api";
+import { fetchHealth, fetchIncidents } from "@/lib/api";
 import { FXRP_ASSET_MANAGER, explorerAddress } from "@/lib/constants";
 import { ExplorerLink } from "@/components/ui";
 
@@ -21,8 +21,17 @@ function ProviderRow({ ok, label, note }: { ok: boolean; label: string; note: st
 }
 
 export default async function LandingPage() {
-  const health = await fetchHealth();
+  const [health, incidentData] = await Promise.all([fetchHealth(), fetchIncidents()]);
   const p = health?.providers;
+  const connected = p ? [p.flareRpcConfigured, p.xrplRpcConfigured, p.fdcConfigured].filter(Boolean).length : 0;
+  const indexed = incidentData?.count ?? 0;
+
+  const stats: { label: string; value: string; tone?: "ok" }[] = [
+    { label: "Incidents indexed", value: String(indexed) },
+    { label: "Providers connected", value: health ? `${connected} of 3` : "0 of 3", tone: health && connected === 3 ? "ok" : undefined },
+    { label: "Execution mode", value: health?.executionMode ?? "offline" },
+    { label: "Network", value: health ? `${health.network.name} · ${health.network.chainId}` : "Coston2 · 114" },
+  ];
 
   return (
     <div>
@@ -36,11 +45,15 @@ export default async function LandingPage() {
         />
         <div
           className="absolute inset-0"
-          style={{ background: "radial-gradient(120% 90% at 78% 8%, rgba(231,164,107,0.22), rgba(201,104,59,0.05) 40%, transparent 65%), linear-gradient(180deg, rgba(10,10,11,0.55), var(--canvas) 88%)" }}
+          style={{ background: "radial-gradient(120% 85% at 80% 6%, rgba(231,164,107,0.24), rgba(201,104,59,0.05) 38%, transparent 62%), linear-gradient(180deg, rgba(10,10,11,0.45) 0%, rgba(10,10,11,0.72) 55%, var(--canvas) 100%)" }}
         />
-        <div className="relative mx-auto max-w-[1200px] px-6 pt-24 pb-20 md:pt-32 md:pb-28">
-          <div className="reveal reveal-1 mono text-[12px] mb-6" style={{ color: "var(--muted)" }}>
-            FXRP redemption failure recovery · Coston2
+        <div className="relative mx-auto max-w-[1200px] px-6 pt-20 pb-14 md:pt-28 md:pb-20">
+          <div className="reveal reveal-1 flex flex-wrap items-center gap-x-4 gap-y-2 mb-7">
+            <span className="mono text-[12px]" style={{ color: "var(--muted)" }}>FXRP redemption failure recovery · Coston2</span>
+            <span className="inline-flex items-center gap-2 mono text-[12px] px-2.5 py-1 border" style={{ borderColor: "var(--hairline)", color: health ? "var(--emerald)" : "var(--coral)" }}>
+              <span className={`dot ${health ? "dot-ok" : "dot-fail"}`} />
+              {health ? `${connected} of 3 services connected` : "backend offline"}
+            </span>
           </div>
           <h1 className="reveal reveal-1 text-[42px] leading-[1.05] md:text-[68px] md:leading-[1.02] max-w-[16ch] font-medium tracking-[-0.02em]">
             Recover missed FXRP redemptions
@@ -48,7 +61,7 @@ export default async function LandingPage() {
           <p className="reveal reveal-2 mt-7 text-[17px] md:text-[19px] leading-relaxed max-w-[62ch]" style={{ color: "var(--muted)" }}>
             Monitor redemption deadlines, verify the XRP payment window, collect the FDC non-payment proof, and review the protocol default action from one operator console.
           </p>
-          <div className="reveal reveal-3 mt-10 flex flex-wrap items-center gap-4">
+          <div className="reveal reveal-3 mt-9 flex flex-wrap items-center gap-4">
             <Link href="/incidents" className="btn btn-primary">
               Open incident console
               <span aria-hidden>→</span>
@@ -57,12 +70,33 @@ export default async function LandingPage() {
               Read the workflow
             </a>
           </div>
-          <div className="reveal reveal-4 mt-14 mono text-[13px] flex flex-wrap items-center gap-x-3 gap-y-2" style={{ color: "var(--muted)" }}>
+          <div className="reveal reveal-4 mt-11 pt-7 border-t mono text-[13px] flex flex-wrap items-center gap-x-3 gap-y-2" style={{ borderColor: "var(--hairline)", color: "var(--muted)", maxWidth: "640px" }}>
             <span>redemption request</span><span aria-hidden style={{ color: "var(--brand-a)" }}>→</span>
             <span>payment evidence</span><span aria-hidden style={{ color: "var(--brand-a)" }}>→</span>
             <span>FDC proof</span><span aria-hidden style={{ color: "var(--brand-a)" }}>→</span>
             <span>protocol default</span>
           </div>
+        </div>
+      </section>
+
+      <section className="border-b" style={{ borderColor: "var(--hairline)" }}>
+        <div className="mx-auto max-w-[1200px] px-6 grid grid-cols-2 md:grid-cols-4">
+          {stats.map((s, i) => {
+            const leftBorder = i === 1 || i === 3 ? "border-l" : i === 2 ? "md:border-l" : "";
+            const topBorder = i >= 2 ? "border-t md:border-t-0" : "";
+            return (
+              <div
+                key={s.label}
+                className={`py-7 md:py-8 px-4 md:px-6 ${leftBorder} ${topBorder}`}
+                style={{ borderColor: "var(--hairline)" }}
+              >
+                <div className="mono text-[26px] md:text-[34px] leading-none" style={{ color: s.tone === "ok" ? "var(--emerald)" : "var(--text)" }}>
+                  {s.value}
+                </div>
+                <div className="label mt-3">{s.label}</div>
+              </div>
+            );
+          })}
         </div>
       </section>
 
