@@ -74,3 +74,7 @@ Task 3 passed. Fastify TypeScript service created with GET /health. pnpm build p
 ### 2026-08-01 14:06 UTC | Environment validation
 
 Task 4 passed. Unsafe operator-key mode rejects missing credentials without exposing values. Runtime config strips FDC and operator secrets. pnpm build, four Vitest tests, and curl startup checks passed.
+
+### 2026-08-01 14:08 UTC | Coston2 network verification
+
+Task 5 passed. Live RPC returned chain ID 114. pnpm verify:network passed, wrong chain configuration was rejected, server startup verified configured Coston2 RPC, and curl health returned the verified network.

@@ -14,6 +14,22 @@ const environmentSchema = z.object({
   OPERATOR_ADDRESS: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional(),
   OPERATOR_PRIVATE_KEY: z.string().regex(/^0x[a-fA-F0-9]{64}$/).optional(),
 }).superRefine((values, context) => {
+  if (values.NETWORK_NAME !== "Coston2") {
+    context.addIssue({
+      code: "custom",
+      path: ["NETWORK_NAME"],
+      message: "must be Coston2 for the MVP",
+    });
+  }
+
+  if (values.CHAIN_ID !== 114) {
+    context.addIssue({
+      code: "custom",
+      path: ["CHAIN_ID"],
+      message: "must be 114 for Coston2",
+    });
+  }
+
   if (values.EXECUTION_MODE !== "testnet_operator_key") {
     return;
   }

@@ -28,6 +28,12 @@ Rhyvoq must never claim a recovery, proof, or transaction without a real receipt
 
 Backend setup instructions will be added after the architecture and task plan are approved. Copy `.env.example` to `.env` and never commit the resulting file.
 
+When `COSTON2_RPC_URL` is configured, verify the network before starting provider work:
+
+`pnpm verify:network`
+
+The command must return Coston2 chain ID `114`.
+
 ## Verified toolchain
 
 Recorded on the backend start checkpoint:
