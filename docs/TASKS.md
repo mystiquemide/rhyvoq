@@ -54,11 +54,11 @@ Status: DONE
 Critical path  
 Done when: The exact Coston2 Asset Manager address, ABI, and `RedemptionRequested` event decode are verified from official sources or deployed bytecode.
 
-Task 7: Implement Asset Manager read adapter  
+Task 7: Implement Asset Manager read adapter
 Owner: Backend  
 Complexity: M  
 Depends on: Task 6  
-Status: TODO  
+Status: DONE
 Critical path  
 Done when: The adapter reads redemption events and request state using typed calls and passes fixture tests.
 

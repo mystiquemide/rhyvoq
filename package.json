@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:network": "tsx src/verify-network.ts",
-    "verify:fxrp": "tsx src/protocol/verify-fxrp.ts"
+    "verify:fxrp": "tsx src/protocol/verify-fxrp.ts",
+    "verify:reader": "tsx src/protocol/verify-reader.ts"
   },
   "dependencies": {
     "fastify": "^5.6.1",

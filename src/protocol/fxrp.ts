@@ -1,4 +1,4 @@
-import { getAddress, parseAbi } from "viem";
+import { getAddress, parseAbi, parseAbiItem } from "viem";
 
 export const FXRP_ASSET_MANAGER_COSTON2 = getAddress(
   "0xc1Ca88b937d0b528842F95d5731ffB586f4fbDFA",
@@ -13,9 +13,14 @@ export const FXRP_ASSET_MANAGER_ABI = parseAbi([
   "function assetManagerController() view returns (address)",
   "function controllerAttached() view returns (bool)",
   "function emergencyPaused() view returns (bool)",
+  "function redemptionRequestInfo(uint256) view returns ((uint64 redemptionRequestId,uint8 status,address agentVault,address redeemer,string paymentAddress,bytes32 paymentReference,uint128 valueUBA,uint128 feeUBA,uint16 poolFeeShareBIPS,uint64 firstUnderlyingBlock,uint64 lastUnderlyingBlock,uint64 lastUnderlyingTimestamp,uint64 timestamp,bool poolSelfClose,bool transferToCoreVault,address executor,uint256 executorFeeNatWei))",
   "event RedemptionRequested(address indexed agentVault,address indexed redeemer,uint256 indexed requestId,string paymentAddress,uint256 valueUBA,uint256 feeUBA,uint256 firstUnderlyingBlock,uint256 lastUnderlyingBlock,uint256 lastUnderlyingTimestamp,bytes32 paymentReference,address executor,uint256 executorFeeNatWei)",
   "event RedemptionDefault(address indexed agentVault,address indexed redeemer,uint256 indexed requestId,uint256 redemptionAmountUBA,uint256 redeemedVaultCollateralWei,uint256 redeemedPoolCollateralWei)",
 ] as const);
+
+export const FXRP_REDEMPTION_REQUESTED_EVENT = parseAbiItem(
+  "event RedemptionRequested(address indexed agentVault,address indexed redeemer,uint256 indexed requestId,string paymentAddress,uint256 valueUBA,uint256 feeUBA,uint256 firstUnderlyingBlock,uint256 lastUnderlyingBlock,uint256 lastUnderlyingTimestamp,bytes32 paymentReference,address executor,uint256 executorFeeNatWei)",
+);
 
 export const FXRP_PROTOCOL_FUNCTIONS = {
   redemptionPaymentDefault: "redemptionPaymentDefault",
