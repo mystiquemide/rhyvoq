@@ -91,6 +91,10 @@ Task 7 passed. The typed reader normalizes `RedemptionRequested` logs, reads `re
 
 Task 8 passed. The builder encodes the official nested `ReferencedPaymentNonexistence` proof and redemption request ID for `redemptionPaymentDefault`, enforces XRP source-address settings, returns the verified Asset Manager target with zero native value, and does not submit transactions. Calldata decode tests and the full 15-test suite passed.
 
+### 2026-08-01 | Protocol state invariants
+
+Task 9 passed. Pure guards now enforce Coston2, the verified Asset Manager target, matching active request state, proof/payment alignment, both FDC deadline conditions, XRP proof settings, and duplicate-execution protection. Build and 20 tests passed.
+
 ### 2026-08-01 14:12 UTC | FXRP contract verification
 
 Task 6 passed. Official Coston2 FXRP Asset Manager and FTestXRP addresses, deployed bytecode, read functions, and RedemptionRequested plus RedemptionDefault event ABI verified. pnpm build, 10 Vitest tests, and live pnpm verify:fxrp passed.
@@ -102,3 +106,7 @@ Task 7 passed. Typed RedemptionRequested event and redemptionRequestInfo reader 
 ### 2026-08-01 14:24 UTC | Default transaction encoder
 
 Task 8 passed. Typed redemptionPaymentDefault calldata builder added with official nested ReferencedPaymentNonexistence proof tuple. Source-address settings are enforced, no transaction is submitted, pnpm build and 15 Vitest tests passed.
+
+### 2026-08-01 14:29 UTC | Protocol state invariants
+
+Task 9 passed. Pure execution guards cover chain, target, request ID, active state, proof matching, both deadlines, XRP source-address settings, and duplicate execution. pnpm build and 20 Vitest tests passed.

@@ -74,7 +74,7 @@ Task 9: Lock protocol state invariants
 Owner: Security  
 Complexity: M  
 Depends on: Tasks 7 and 8  
-Status: TODO  
+Status: DONE
 Done when: Deadline, request ID, proof, network, and duplicate-execution invariants are written as tests.
 
 ## Backend and providers
