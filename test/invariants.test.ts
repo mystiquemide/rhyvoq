@@ -17,24 +17,27 @@ const validInput: DefaultExecutionInvariantInput = {
     status: "ACTIVE",
   },
   proof: {
-    attestationType: `0x${"11".repeat(32)}`,
-    sourceId: `0x${"22".repeat(32)}`,
-    votingRound: 10n,
-    lowestUsedTimestamp: 1_700_000_000n,
-    requestBody: {
-      minimalBlockNumber: 100n,
-      deadlineBlockNumber: 200n,
-      deadlineTimestamp: 1_700_000_100n,
-      destinationAddressHash,
-      amount: 1_000_000n,
-      standardPaymentReference: paymentReference,
-      checkSourceAddresses: false,
-      sourceAddressesRoot: zeroBytes32,
-    },
-    responseBody: {
-      minimalBlockTimestamp: 1_700_000_010n,
-      firstOverflowBlockNumber: 201n,
-      firstOverflowBlockTimestamp: 1_700_000_110n,
+    merkleProof: [`0x${"55".repeat(32)}`],
+    data: {
+      attestationType: `0x${"11".repeat(32)}`,
+      sourceId: `0x${"22".repeat(32)}`,
+      votingRound: 10n,
+      lowestUsedTimestamp: 1_700_000_000n,
+      requestBody: {
+        minimalBlockNumber: 100n,
+        deadlineBlockNumber: 200n,
+        deadlineTimestamp: 1_700_000_100n,
+        destinationAddressHash,
+        amount: 1_000_000n,
+        standardPaymentReference: paymentReference,
+        checkSourceAddresses: false,
+        sourceAddressesRoot: zeroBytes32,
+      },
+      responseBody: {
+        minimalBlockTimestamp: 1_700_000_010n,
+        firstOverflowBlockNumber: 201n,
+        firstOverflowBlockTimestamp: 1_700_000_110n,
+      },
     },
   },
   expectedPayment: {
@@ -78,7 +81,7 @@ describe("redemption default invariants", () => {
       ...validInput,
       proof: {
         ...validInput.proof,
-        requestBody: { ...validInput.proof.requestBody, amount: 999n },
+        data: { ...validInput.proof.data, requestBody: { ...validInput.proof.data.requestBody, amount: 999n } },
       },
     })).toThrow("does not match");
   });
@@ -88,7 +91,7 @@ describe("redemption default invariants", () => {
       ...validInput,
       proof: {
         ...validInput.proof,
-        responseBody: { ...validInput.proof.responseBody, firstOverflowBlockNumber: 200n },
+        data: { ...validInput.proof.data, responseBody: { ...validInput.proof.data.responseBody, firstOverflowBlockNumber: 200n } },
       },
     })).toThrow("both redemption deadlines");
     expect(() => assertDefaultExecutionInvariants({

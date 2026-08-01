@@ -2,7 +2,7 @@
 
 Task 8 adds a transaction builder for `redemptionPaymentDefault`.
 
-The builder accepts the typed `ReferencedPaymentNonexistence` response returned by the FDC flow and encodes the nested proof tuple required by the Asset Manager. It returns only:
+The builder accepts the typed `ReferencedPaymentNonexistence` proof returned by the FDC flow, including the Merkle proof and response data, and encodes the nested proof tuple required by the Asset Manager. It returns only:
 
 - the verified Coston2 Asset Manager address
 - ABI calldata

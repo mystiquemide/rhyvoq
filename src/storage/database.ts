@@ -64,14 +64,20 @@ export interface CreateProofRequestInput {
   attestationType: string;
   requestPayloadHash: string;
   requestId?: string | null;
+  votingRoundId?: bigint | null;
+  requestBytes?: string | null;
   status: ProofRequestStatus;
   proofPayloadHash?: string | null;
+  proofPayload?: string | null;
 }
 
 export interface ProofRequestRecord extends CreateProofRequestInput {
   id: number;
   requestId: string | null;
+  votingRoundId: bigint | null;
+  requestBytes: string | null;
   proofPayloadHash: string | null;
+  proofPayload: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -135,8 +141,11 @@ const SCHEMA = `
     attestation_type TEXT NOT NULL,
     request_payload_hash TEXT NOT NULL,
     request_id TEXT,
+    voting_round_id TEXT,
+    request_bytes TEXT,
     status TEXT NOT NULL,
     proof_payload_hash TEXT,
+    proof_payload TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
@@ -199,6 +208,7 @@ export class RhyvoqDatabase {
   constructor(filename = ":memory:") {
     this.database = new DatabaseSync(filename);
     this.database.exec(SCHEMA);
+    this.ensureProofRequestColumns();
   }
 
   close(): void {
@@ -291,18 +301,60 @@ export class RhyvoqDatabase {
   createProofRequest(input: CreateProofRequestInput): ProofRequestRecord {
     const result = this.database.prepare(`
       INSERT INTO proof_requests (
-        incident_id, attestation_type, request_payload_hash, request_id, status, proof_payload_hash
-      ) VALUES (?, ?, ?, ?, ?, ?)
+        incident_id, attestation_type, request_payload_hash, request_id, voting_round_id,
+        request_bytes, status, proof_payload_hash, proof_payload
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       RETURNING *
     `).get(
       input.incidentId,
       input.attestationType,
       input.requestPayloadHash,
       input.requestId ?? null,
+      input.votingRoundId === undefined || input.votingRoundId === null ? null : input.votingRoundId.toString(),
+      input.requestBytes ?? null,
       input.status,
       input.proofPayloadHash ?? null,
+      input.proofPayload ?? null,
     );
     return this.proofRequestFromRow(result);
+  }
+
+  getProofRequestById(id: number): ProofRequestRecord {
+    const result = this.database.prepare("SELECT * FROM proof_requests WHERE id = ?").get(id);
+    if (!result) {
+      throw new Error(`Proof request ${id} not found`);
+    }
+    return this.proofRequestFromRow(result);
+  }
+
+  updateProofRequest(
+    id: number,
+    patch: Partial<Pick<ProofRequestRecord, "requestId" | "votingRoundId" | "requestBytes" | "status" | "proofPayloadHash" | "proofPayload">>,
+  ): ProofRequestRecord {
+    const current = this.getProofRequestById(id);
+    const next = {
+      requestId: patch.requestId === undefined ? current.requestId : patch.requestId,
+      votingRoundId: patch.votingRoundId === undefined ? current.votingRoundId : patch.votingRoundId,
+      requestBytes: patch.requestBytes === undefined ? current.requestBytes : patch.requestBytes,
+      status: patch.status === undefined ? current.status : patch.status,
+      proofPayloadHash: patch.proofPayloadHash === undefined ? current.proofPayloadHash : patch.proofPayloadHash,
+      proofPayload: patch.proofPayload === undefined ? current.proofPayload : patch.proofPayload,
+    };
+    this.database.prepare(`
+      UPDATE proof_requests
+      SET request_id = ?, voting_round_id = ?, request_bytes = ?, status = ?,
+          proof_payload_hash = ?, proof_payload = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(
+      next.requestId,
+      next.votingRoundId === null ? null : next.votingRoundId.toString(),
+      next.requestBytes,
+      next.status,
+      next.proofPayloadHash,
+      next.proofPayload,
+      id,
+    );
+    return this.getProofRequestById(id);
   }
 
   listProofRequests(incidentId: number): ProofRequestRecord[] {
@@ -358,11 +410,29 @@ export class RhyvoqDatabase {
       attestationType: text(record.attestation_type),
       requestPayloadHash: text(record.request_payload_hash),
       requestId: nullableText(record.request_id),
+      votingRoundId: record.voting_round_id === null ? null : bigintText(record.voting_round_id),
+      requestBytes: nullableText(record.request_bytes),
       status: text(record.status) as ProofRequestStatus,
       proofPayloadHash: nullableText(record.proof_payload_hash),
+      proofPayload: nullableText(record.proof_payload),
       createdAt: text(record.created_at),
       updatedAt: text(record.updated_at),
     };
+  }
+
+  private ensureProofRequestColumns(): void {
+    const columns = this.database.prepare("PRAGMA table_info(proof_requests)").all();
+    const names = new Set(columns.map((value) => String(row(value).name)));
+    const migrations: Array<[string, string]> = [
+      ["voting_round_id", "TEXT"],
+      ["request_bytes", "TEXT"],
+      ["proof_payload", "TEXT"],
+    ];
+    for (const [name, type] of migrations) {
+      if (!names.has(name)) {
+        this.database.exec(`ALTER TABLE proof_requests ADD COLUMN ${name} ${type}`);
+      }
+    }
   }
 
   private executionFromRow(value: unknown): ExecutionRecord {

@@ -89,7 +89,7 @@ Task 7 passed. The typed reader normalizes `RedemptionRequested` logs, reads `re
 
 ### 2026-08-01 | Default transaction encoder
 
-Task 8 passed. The builder encodes the official nested `ReferencedPaymentNonexistence` proof and redemption request ID for `redemptionPaymentDefault`, enforces XRP source-address settings, returns the verified Asset Manager target with zero native value, and does not submit transactions. Calldata decode tests and the full 15-test suite passed.
+Task 8 passed. The builder encodes the official nested `ReferencedPaymentNonexistence` proof, including its Merkle proof and response data, plus the redemption request ID for `redemptionPaymentDefault`. It enforces XRP source-address settings, returns the verified Asset Manager target with zero native value, and does not submit transactions. Calldata decode tests and the full 15-test suite passed.
 
 ### 2026-08-01 | Protocol state invariants
 
@@ -118,6 +118,10 @@ Task 14 passed. The matcher now verifies destination, ledger range, validated `t
 ### 2026-08-01 | FDC request provider
 
 Task 15 passed. The typed FDC verifier provider validates and prepares `ReferencedPaymentNonexistence` requests for `testXRP`, returns exact ABI-encoded request bytes, rejects invalid XRP source-address settings, and keeps submission separate from preparation. Build and 42 tests passed.
+
+### 2026-08-01 | FDC proof persistence and polling
+
+Task 16 passed. The FDC DA Layer proof provider handles pending, confirmed, and failed responses, parses uint64 values losslessly, and returns the full proof with Merkle nodes. Proof state, request bytes, voting round, raw payload, and hash persist across database reopen. The Task 8 encoder was corrected to include the official `merkleProof` plus response data tuple. Build and 46 tests passed.
 
 ### 2026-08-01 14:12 UTC | FXRP contract verification
 
@@ -158,3 +162,7 @@ Task 14 passed. Payment matcher verifies destination, ledger range, validation, 
 ### 2026-08-01 14:56 UTC | FDC request provider
 
 Task 15 passed. Typed testXRP Flare verifier provider validates and prepares ReferencedPaymentNonexistence requests, returns VALID ABI bytes, and keeps submission separate. pnpm build, 42 Vitest tests, and live verifier verification passed.
+
+### 2026-08-01 15:03 UTC | FDC proof persistence and polling
+
+Task 16 passed. DA Layer proof polling now handles pending, confirmed, and failed states with lossless uint64 parsing. Proof payload, hash, request bytes, and voting round persist across database reopen. Task 8 proof ABI corrected to include merkleProof plus response data. pnpm build and 46 Vitest tests passed.

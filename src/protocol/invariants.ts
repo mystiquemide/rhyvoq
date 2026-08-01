@@ -50,7 +50,7 @@ export function assertDefaultExecutionInvariants(
     throw new Error(`Redemption request is not active: ${input.requestState.status}`);
   }
 
-  const requestBody = input.proof.requestBody;
+  const requestBody = input.proof.data.requestBody;
   const expected = input.expectedPayment;
   if (
     requestBody.minimalBlockNumber !== expected.minimalBlockNumber ||
@@ -68,8 +68,8 @@ export function assertDefaultExecutionInvariants(
   }
 
   if (
-    input.proof.responseBody.firstOverflowBlockNumber <= requestBody.deadlineBlockNumber ||
-    input.proof.responseBody.firstOverflowBlockTimestamp <= requestBody.deadlineTimestamp
+    input.proof.data.responseBody.firstOverflowBlockNumber <= requestBody.deadlineBlockNumber ||
+    input.proof.data.responseBody.firstOverflowBlockTimestamp <= requestBody.deadlineTimestamp
   ) {
     throw new Error("FDC proof response does not pass both redemption deadlines");
   }

@@ -10,24 +10,27 @@ import {
 } from "../src/protocol/fxrp.js";
 
 const proof: ReferencedPaymentNonexistenceProof = {
-  attestationType: `0x${"11".repeat(32)}`,
-  sourceId: `0x${"22".repeat(32)}`,
-  votingRound: 10n,
-  lowestUsedTimestamp: 1_700_000_000n,
-  requestBody: {
-    minimalBlockNumber: 100n,
-    deadlineBlockNumber: 200n,
-    deadlineTimestamp: 1_700_000_100n,
-    destinationAddressHash: `0x${"33".repeat(32)}`,
-    amount: 1_000_000n,
-    standardPaymentReference: `0x${"44".repeat(32)}`,
-    checkSourceAddresses: false,
-    sourceAddressesRoot: `0x${"00".repeat(32)}`,
-  },
-  responseBody: {
-    minimalBlockTimestamp: 1_700_000_010n,
-    firstOverflowBlockNumber: 201n,
-    firstOverflowBlockTimestamp: 1_700_000_110n,
+  merkleProof: [`0x${"55".repeat(32)}`],
+  data: {
+    attestationType: `0x${"11".repeat(32)}`,
+    sourceId: `0x${"22".repeat(32)}`,
+    votingRound: 10n,
+    lowestUsedTimestamp: 1_700_000_000n,
+    requestBody: {
+      minimalBlockNumber: 100n,
+      deadlineBlockNumber: 200n,
+      deadlineTimestamp: 1_700_000_100n,
+      destinationAddressHash: `0x${"33".repeat(32)}`,
+      amount: 1_000_000n,
+      standardPaymentReference: `0x${"44".repeat(32)}`,
+      checkSourceAddresses: false,
+      sourceAddressesRoot: `0x${"00".repeat(32)}`,
+    },
+    responseBody: {
+      minimalBlockTimestamp: 1_700_000_010n,
+      firstOverflowBlockNumber: 201n,
+      firstOverflowBlockTimestamp: 1_700_000_110n,
+    },
   },
 };
 
@@ -44,24 +47,27 @@ describe("redemption default transaction builder", () => {
     expect(decoded.functionName).toBe("redemptionPaymentDefault");
     expect(decoded.args?.[1]).toBe(42n);
     expect(decoded.args?.[0]).toEqual([
-      proof.attestationType,
-      proof.sourceId,
-      proof.votingRound,
-      proof.lowestUsedTimestamp,
+      proof.merkleProof,
       [
-        proof.requestBody.minimalBlockNumber,
-        proof.requestBody.deadlineBlockNumber,
-        proof.requestBody.deadlineTimestamp,
-        proof.requestBody.destinationAddressHash,
-        proof.requestBody.amount,
-        proof.requestBody.standardPaymentReference,
-        proof.requestBody.checkSourceAddresses,
-        proof.requestBody.sourceAddressesRoot,
-      ],
-      [
-        proof.responseBody.minimalBlockTimestamp,
-        proof.responseBody.firstOverflowBlockNumber,
-        proof.responseBody.firstOverflowBlockTimestamp,
+        proof.data.attestationType,
+        proof.data.sourceId,
+        proof.data.votingRound,
+        proof.data.lowestUsedTimestamp,
+        [
+          proof.data.requestBody.minimalBlockNumber,
+          proof.data.requestBody.deadlineBlockNumber,
+          proof.data.requestBody.deadlineTimestamp,
+          proof.data.requestBody.destinationAddressHash,
+          proof.data.requestBody.amount,
+          proof.data.requestBody.standardPaymentReference,
+          proof.data.requestBody.checkSourceAddresses,
+          proof.data.requestBody.sourceAddressesRoot,
+        ],
+        [
+          proof.data.responseBody.minimalBlockTimestamp,
+          proof.data.responseBody.firstOverflowBlockNumber,
+          proof.data.responseBody.firstOverflowBlockTimestamp,
+        ],
       ],
     ]);
   });
@@ -69,7 +75,7 @@ describe("redemption default transaction builder", () => {
   it("rejects source-address checks for FXRP proofs", () => {
     expect(() => buildRedemptionPaymentDefaultTransaction({
       ...proof,
-      requestBody: { ...proof.requestBody, checkSourceAddresses: true },
+      data: { ...proof.data, requestBody: { ...proof.data.requestBody, checkSourceAddresses: true } },
     }, 42n)).toThrow("must disable source-address checks");
   });
 });

@@ -6,7 +6,7 @@ import {
 
 const ZERO_BYTES32 = `0x${"00".repeat(32)}` as Hex;
 
-export interface ReferencedPaymentNonexistenceProof {
+export interface ReferencedPaymentNonexistenceResponse {
   attestationType: Hex;
   sourceId: Hex;
   votingRound: bigint;
@@ -28,6 +28,11 @@ export interface ReferencedPaymentNonexistenceProof {
   };
 }
 
+export interface ReferencedPaymentNonexistenceProof {
+  merkleProof: Hex[];
+  data: ReferencedPaymentNonexistenceResponse;
+}
+
 export interface RedemptionPaymentDefaultTransaction {
   to: Address;
   data: Hex;
@@ -43,11 +48,11 @@ export function buildRedemptionPaymentDefaultTransaction(
     throw new Error("redemptionRequestId must not be negative");
   }
 
-  if (proof.requestBody.checkSourceAddresses) {
+  if (proof.data.requestBody.checkSourceAddresses) {
     throw new Error("FXRP payment non-existence proofs must disable source-address checks");
   }
 
-  if (proof.requestBody.sourceAddressesRoot.toLowerCase() !== ZERO_BYTES32) {
+  if (proof.data.requestBody.sourceAddressesRoot.toLowerCase() !== ZERO_BYTES32) {
     throw new Error("FXRP payment non-existence proofs must use a zero source-address root");
   }
 
@@ -57,24 +62,27 @@ export function buildRedemptionPaymentDefaultTransaction(
       abi: FXRP_ASSET_MANAGER_ABI,
       functionName: "redemptionPaymentDefault",
       args: [[
-        proof.attestationType,
-        proof.sourceId,
-        proof.votingRound,
-        proof.lowestUsedTimestamp,
+        proof.merkleProof,
         [
-          proof.requestBody.minimalBlockNumber,
-          proof.requestBody.deadlineBlockNumber,
-          proof.requestBody.deadlineTimestamp,
-          proof.requestBody.destinationAddressHash,
-          proof.requestBody.amount,
-          proof.requestBody.standardPaymentReference,
-          proof.requestBody.checkSourceAddresses,
-          proof.requestBody.sourceAddressesRoot,
-        ],
-        [
-          proof.responseBody.minimalBlockTimestamp,
-          proof.responseBody.firstOverflowBlockNumber,
-          proof.responseBody.firstOverflowBlockTimestamp,
+          proof.data.attestationType,
+          proof.data.sourceId,
+          proof.data.votingRound,
+          proof.data.lowestUsedTimestamp,
+          [
+            proof.data.requestBody.minimalBlockNumber,
+            proof.data.requestBody.deadlineBlockNumber,
+            proof.data.requestBody.deadlineTimestamp,
+            proof.data.requestBody.destinationAddressHash,
+            proof.data.requestBody.amount,
+            proof.data.requestBody.standardPaymentReference,
+            proof.data.requestBody.checkSourceAddresses,
+            proof.data.requestBody.sourceAddressesRoot,
+          ],
+          [
+            proof.data.responseBody.minimalBlockTimestamp,
+            proof.data.responseBody.firstOverflowBlockNumber,
+            proof.data.responseBody.firstOverflowBlockTimestamp,
+          ],
         ],
       ], redemptionRequestId],
     }),

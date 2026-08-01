@@ -125,11 +125,11 @@ Status: DONE
 Critical path  
 Done when: The provider creates a `ReferencedPaymentNonexistence` request with all required parameters.
 
-Task 16: Persist and poll proof state  
+Task 16: Persist and poll proof state
 Owner: Backend  
 Complexity: M  
 Depends on: Tasks 10 and 15  
-Status: TODO  
+Status: DONE
 Done when: Pending, confirmed, rejected, and failed proof states survive process restart.
 
 Task 17: Build transaction execution service  
