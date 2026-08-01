@@ -28,6 +28,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
   const confirmed = execution?.status === "CONFIRMED";
   const failed = execution?.status === "FAILED";
   const submitted = execution?.status === "PENDING" || execution?.status === "PREPARED";
+  const accent = confirmed ? "var(--emerald)" : failed ? "var(--coral)" : submitted ? "var(--amber)" : "var(--hairline-strong)";
 
   return (
     <div className="mx-auto max-w-[900px] px-6 py-10">
@@ -57,7 +58,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
       )}
 
       <div className="grid md:grid-cols-2 gap-5 mb-5">
-        <div className="panel px-6 py-6">
+        <div className="panel px-6 py-6" style={{ borderLeft: `2px solid ${accent}` }}>
           <div className="label mb-4">Transaction lifecycle</div>
           <LifecycleRow done={Boolean(execution)} active={submitted} label="Submitted to Coston2" />
           <LifecycleRow done={confirmed || failed} active={submitted} label="Receipt confirmed" />
@@ -77,7 +78,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
             <Field label="Payment checks" value={String(detail.paymentChecks.length)} mono />
             <Field label="Proof requests" value={String(detail.proofRequests.length)} mono />
             <Field label="Event" value={defaultEvent ? "RedemptionDefault" : "pending"} mono />
-            <Field label="Evidence version" value={evidence?.evidenceVersion ?? "—"} mono />
+            <Field label="Evidence version" value={evidence?.evidenceVersion ?? "-"} mono />
           </div>
         </div>
       </div>

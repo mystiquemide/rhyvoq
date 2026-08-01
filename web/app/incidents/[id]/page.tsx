@@ -72,15 +72,20 @@ export default async function IncidentDetailPage({ params }: { params: Promise<{
         <div className="panel px-6 py-6">
           <div className="label mb-5">Workflow</div>
           <ol className="space-y-3">
-            {WORKFLOW_STEPS.map((step) => {
-              const done = step.reached(incident.status);
-              return (
-                <li key={step.key} className="flex items-center gap-3">
-                  <span className={`dot ${done ? "dot-ok" : "dot-off"}`} />
-                  <span className="text-[14px]" style={{ color: done ? "var(--text)" : "var(--muted-2)" }}>{step.label}</span>
-                </li>
-              );
-            })}
+            {(() => {
+              const reached = WORKFLOW_STEPS.map((s) => s.reached(incident.status));
+              const currentIndex = reached.lastIndexOf(true);
+              return WORKFLOW_STEPS.map((step, idx) => {
+                const done = reached[idx];
+                const current = idx === currentIndex;
+                return (
+                  <li key={step.key} className="flex items-center gap-3">
+                    <span className={`dot ${done ? "dot-ok" : "dot-off"}`} />
+                    <span className="text-[14px]" style={{ color: current ? "var(--emerald)" : done ? "var(--text)" : "var(--muted-2)" }}>{step.label}</span>
+                  </li>
+                );
+              });
+            })()}
           </ol>
         </div>
 
@@ -113,7 +118,7 @@ export default async function IncidentDetailPage({ params }: { params: Promise<{
             {detail.operations.slice(-8).map((op) => (
               <div key={op.id} className="grid grid-cols-[1fr_auto_auto] gap-4 items-center mono text-[12px]" style={{ color: "var(--muted)" }}>
                 <span style={{ color: "var(--text)" }}>{op.operation}</span>
-                <span>{op.stateFrom ?? "—"} → {op.stateTo ?? "—"}</span>
+                <span>{op.stateFrom ?? "-"} → {op.stateTo ?? "-"}</span>
                 <span style={{ color: op.responseStatus && op.responseStatus >= 400 ? "var(--coral)" : "var(--muted)" }}>{op.resultCode ?? op.status}</span>
               </div>
             ))}

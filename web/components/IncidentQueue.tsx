@@ -60,9 +60,13 @@ export function IncidentQueue({ initial, reachable }: { initial: Incident[]; rea
     }
   }
 
+  const passedCount = initial.filter((i) => deadlineState(i.lastUnderlyingTimestamp) === "Passed").length;
+  const openCount = initial.filter((i) => deadlineState(i.lastUnderlyingTimestamp) === "Window open").length;
+  const actionableCount = initial.filter((i) => FILTERS[1].test(i.status)).length;
+
   return (
     <div className="mx-auto max-w-[1200px] px-6 py-12">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-6">
         <div>
           <div className="label mb-2">Rhyvoq / Incidents</div>
           <h1 className="text-[30px] md:text-[36px] font-medium tracking-[-0.01em]">Redemption incidents</h1>
@@ -74,6 +78,15 @@ export function IncidentQueue({ initial, reachable }: { initial: Incident[]; rea
           </button>
         </div>
       </div>
+
+      {reachable && initial.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-7 gap-y-2 mb-7 mono text-[12px]" style={{ color: "var(--muted)" }}>
+          <span><span style={{ color: "var(--text)" }}>{initial.length}</span> total</span>
+          <span><span style={{ color: "var(--amber)" }}>{passedCount}</span> deadline passed</span>
+          <span><span style={{ color: "var(--text)" }}>{openCount}</span> window open</span>
+          <span><span style={{ color: "var(--emerald)" }}>{actionableCount}</span> actionable</span>
+        </div>
+      )}
 
       <div className="flex flex-col md:flex-row gap-3 mb-6">
         <input
@@ -117,8 +130,8 @@ export function IncidentQueue({ initial, reachable }: { initial: Incident[]; rea
         </div>
       ) : (
         <div className="panel">
-          <div className="hidden md:grid grid-cols-[130px_1fr_150px_130px_160px] px-5 py-3 border-b label" style={{ borderColor: "var(--hairline)" }}>
-            <span>Request</span><span>Agent vault</span><span>Value</span><span>Deadline</span><span>Next</span>
+          <div className="hidden md:grid grid-cols-[120px_1fr_140px_120px_150px_20px] px-5 py-3 border-b label" style={{ borderColor: "var(--hairline)" }}>
+            <span>Request</span><span>Agent vault</span><span>Value</span><span>Deadline</span><span>Status</span><span></span>
           </div>
           {rows.map((i) => {
             const meta = statusMeta(i.id, i.status);
@@ -126,7 +139,7 @@ export function IncidentQueue({ initial, reachable }: { initial: Incident[]; rea
               <Link
                 key={i.id}
                 href={`/incidents/${i.id}`}
-                className="row-link grid grid-cols-2 md:grid-cols-[130px_1fr_150px_130px_160px] gap-y-2 items-center px-5 py-4 border-b"
+                className="row-link group grid grid-cols-2 md:grid-cols-[120px_1fr_140px_120px_150px_20px] gap-y-2 items-center px-5 py-4 border-b"
                 style={{ borderColor: "var(--hairline)" }}
               >
                 <span className="mono text-[13px]" style={{ color: "var(--text)" }}>#{i.redemptionRequestId}</span>
@@ -136,6 +149,7 @@ export function IncidentQueue({ initial, reachable }: { initial: Incident[]; rea
                 <span className="col-span-2 md:col-span-1 flex items-center justify-between md:justify-start gap-2 pt-1 md:pt-0">
                   <StatusPill label={meta.label} tone={meta.tone} />
                 </span>
+                <span aria-hidden className="hidden md:block text-right mono text-[13px] opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: "var(--muted)" }}>→</span>
               </Link>
             );
           })}

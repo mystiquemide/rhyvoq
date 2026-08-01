@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Rhyvoq — FXRP redemption recovery",
+  title: "Rhyvoq · FXRP redemption recovery",
   description:
     "Recover missed FXRP redemptions on Coston2. Monitor deadlines, verify XRP payments, collect FDC proof, and review the protocol default from one console.",
 };

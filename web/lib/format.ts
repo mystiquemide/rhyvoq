@@ -1,5 +1,5 @@
 export function short(value: string | null, head = 6, tail = 4): string {
-  if (!value) return "—";
+  if (!value) return "-";
   if (value.length <= head + tail + 2) return value;
   return `${value.slice(0, head)}…${value.slice(-tail)}`;
 }

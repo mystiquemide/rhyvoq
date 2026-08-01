@@ -64,7 +64,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             <div className="space-y-5">
               <Field label="Attestation" value="ReferencedPaymentNonexistence" />
               <Field label="Source" value="testXRP" mono />
-              <Field label="Voting round" value={confirmedProof.votingRoundId ? groupInt(confirmedProof.votingRoundId) : "—"} mono />
+              <Field label="Voting round" value={confirmedProof.votingRoundId ? groupInt(confirmedProof.votingRoundId) : "-"} mono />
               <Field label="Proof hash" value={short(confirmedProof.proofPayloadHash, 10, 8)} mono />
             </div>
           ) : (

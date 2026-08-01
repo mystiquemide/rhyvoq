@@ -4,7 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Incident } from "@/lib/types";
-import { statusMeta } from "@/lib/status";
+import { statusMeta, type Tone } from "@/lib/status";
+
+const accent: Record<Tone, string> = {
+  neutral: "var(--hairline-strong)",
+  pending: "var(--amber)",
+  ok: "var(--emerald)",
+  fail: "var(--coral)",
+};
 
 type Call = { path: string; label: string };
 
@@ -57,7 +64,7 @@ export function IncidentActions({ incident }: { incident: Incident }) {
   }
 
   return (
-    <div className="panel px-6 py-6">
+    <div className="panel px-6 py-6" style={{ borderLeft: `2px solid ${accent[meta.tone]}` }}>
       <div className="label mb-3">Next permitted action</div>
       <p className="text-[15px] mb-5" style={{ color: "var(--text)" }}>{meta.headline}</p>
       <div className="flex flex-wrap items-center gap-3">

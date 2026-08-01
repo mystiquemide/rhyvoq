@@ -4,6 +4,7 @@
   --canvas: #0a0a0b;
   --panel: #131315;
   --panel-2: #0f0f11;
+  --panel-hover: #17171a;
   --hairline: #242427;
   --hairline-strong: #33333a;
   --text: #f2eee7;
@@ -120,7 +121,7 @@ a {
   transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 .row-link:hover {
-  background: #17171a;
+  background: var(--panel-hover);
 }
 
 .btn {
