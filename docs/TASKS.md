@@ -94,11 +94,11 @@ Status: DONE
 Critical path  
 Done when: A known `RedemptionRequested` event creates exactly one complete incident record.
 
-Task 12: Implement deadline classification  
+Task 12: Implement deadline classification
 Owner: Backend  
 Complexity: S  
 Depends on: Tasks 7 and 10  
-Status: TODO  
+Status: DONE
 Critical path  
 Done when: Block and timestamp boundary tests classify every required incident state correctly.
 
