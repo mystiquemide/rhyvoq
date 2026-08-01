@@ -107,6 +107,10 @@ Task 11 passed. `RedemptionIngestor` maps typed `RedemptionRequested` events int
 
 Task 12 passed. The pure classifier keeps requests open at equality or when only one deadline has passed, marks them eligible only after both block and timestamp deadlines are strictly passed, and rejects invalid windows. Build and 30 tests passed.
 
+### 2026-08-01 | XRPL payment provider
+
+Task 13 passed. The JSON-RPC `account_tx` provider queries destination accounts over a ledger range, follows pagination markers, filters incoming Payment transactions, preserves result and memo data, and stores XRP amounts as bigint drops. Build and 32 tests passed.
+
 ### 2026-08-01 14:12 UTC | FXRP contract verification
 
 Task 6 passed. Official Coston2 FXRP Asset Manager and FTestXRP addresses, deployed bytecode, read functions, and RedemptionRequested plus RedemptionDefault event ABI verified. pnpm build, 10 Vitest tests, and live pnpm verify:fxrp passed.
@@ -134,3 +138,7 @@ Task 11 passed. RedemptionRequested events now create complete DISCOVERED incide
 ### 2026-08-01 14:41 UTC | Deadline classification
 
 Task 12 passed. Deterministic deadline classifier enforces strict passage of both underlying block and timestamp deadlines, preserves open status at equality or partial passage, and rejects invalid data. pnpm build and 30 Vitest tests passed.
+
+### 2026-08-01 14:47 UTC | XRPL payment provider
+
+Task 13 passed. JSON-RPC account_tx provider added with ledger-range filtering, pagination, incoming Payment extraction, validated/result handling, direct XRP drops parsing, and memo preservation. pnpm build, 32 Vitest tests, and live XRPL smoke test passed.

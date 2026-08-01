@@ -102,11 +102,11 @@ Status: DONE
 Critical path  
 Done when: Block and timestamp boundary tests classify every required incident state correctly.
 
-Task 13: Add XRPL payment provider interface  
+Task 13: Add XRPL payment provider interface
 Owner: Backend  
 Complexity: M  
 Depends on: Task 3  
-Status: TODO  
+Status: DONE
 Done when: A provider can query destination transactions over the required underlying block range.
 
 Task 14: Implement payment reference matcher  
