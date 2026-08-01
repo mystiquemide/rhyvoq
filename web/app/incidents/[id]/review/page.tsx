@@ -82,7 +82,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
       </div>
 
       <div className="max-w-[520px]">
-        <WalletPanel ready={ready && Boolean(confirmedProof)} />
+        <WalletPanel ready={ready && Boolean(confirmedProof)} incidentId={incident.id} proofRequestId={confirmedProof?.id ?? null} />
       </div>
     </div>
   );

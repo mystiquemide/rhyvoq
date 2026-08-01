@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { short } from "@/lib/format";
 import { CHAIN_ID } from "@/lib/constants";
 
@@ -15,12 +16,66 @@ function getProvider(): Eip1193 | null {
   return eth ?? null;
 }
 
-export function WalletPanel({ ready }: { ready: boolean }) {
+export function WalletPanel({
+  ready,
+  incidentId,
+  proofRequestId,
+}: {
+  ready: boolean;
+  incidentId: number;
+  proofRequestId: number | null;
+}) {
+  const router = useRouter();
   const [hasWallet, setHasWallet] = useState<boolean | null>(null);
   const [address, setAddress] = useState<string | null>(null);
   const [chainId, setChainId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signing, setSigning] = useState(false);
+  const [signError, setSignError] = useState<string | null>(null);
+
+  async function sign() {
+    const provider = getProvider();
+    if (!provider || !address || proofRequestId === null) return;
+    setSigning(true);
+    setSignError(null);
+    try {
+      const prep = await fetch(`/api/backend/incidents/${incidentId}/prepare-default`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ proofRequestId, executorAddress: address }),
+      });
+      const prepData = await prep.json().catch(() => ({}));
+      if (!prep.ok) {
+        setSignError(prepData.message ?? prepData.error ?? `Preparation failed (${prep.status})`);
+        return;
+      }
+      const tx = prepData.prepared?.transaction;
+      if (!tx?.to || !tx?.data) {
+        setSignError("Backend did not return a prepared transaction");
+        return;
+      }
+      const txHash = (await provider.request({
+        method: "eth_sendTransaction",
+        params: [{ from: address, to: tx.to, data: tx.data, value: "0x0" }],
+      })) as string;
+      const record = await fetch(`/api/backend/incidents/${incidentId}/record-default`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ proofRequestId, txHash, executorAddress: address }),
+      });
+      if (!record.ok) {
+        const recordData = await record.json().catch(() => ({}));
+        setSignError(recordData.message ?? "Transaction sent but recording failed. Refresh the incident.");
+        return;
+      }
+      router.push(`/incidents/${incidentId}/confirmation`);
+    } catch {
+      setSignError("Signing was cancelled");
+    } finally {
+      setSigning(false);
+    }
+  }
 
   useEffect(() => {
     setHasWallet(getProvider() !== null);
@@ -94,13 +149,17 @@ export function WalletPanel({ ready }: { ready: boolean }) {
 
       <div className="mt-6 pt-5 border-t" style={{ borderColor: "var(--hairline)" }}>
         <button
+          onClick={sign}
           className={`btn ${ready && address && !wrongNetwork ? "btn-primary" : ""} w-full justify-center`}
-          disabled={!ready || !address || wrongNetwork}
+          disabled={!ready || !address || wrongNetwork || proofRequestId === null || signing}
         >
-          {ready ? "Open wallet to sign" : "Proof not confirmed yet"}
+          {signing ? "Waiting for wallet" : ready ? "Open wallet to sign" : "Proof not confirmed yet"}
         </button>
+        {signError && (
+          <div className="mt-3 mono text-[12px] text-center" style={{ color: "var(--coral)" }}>{signError}</div>
+        )}
         <p className="mt-3 text-[12px] text-center" style={{ color: "var(--muted-2)" }}>
-          The console shows this confirmation step before the wallet opens. The browser never receives the operator private key.
+          The operator signs in their own wallet. The private key never reaches this page or the server.
         </p>
       </div>
     </div>

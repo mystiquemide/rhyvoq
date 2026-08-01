@@ -476,4 +476,84 @@ describe("incident API routes", () => {
     await app.close();
     database.close();
   });
+
+  it("records a browser-signed default transaction as pending evidence", async () => {
+    const database = new RhyvoqDatabase();
+    const incident = database.createIncident({
+      chainId: 114,
+      assetManagerAddress: FXRP_ASSET_MANAGER_COSTON2,
+      redemptionRequestId: 100n,
+      agentVault: "0x1111111111111111111111111111111111111111",
+      redeemer: "0x2222222222222222222222222222222222222222",
+      underlyingAddress: "rFixtureXrpAddress",
+      paymentReference: `0x${"44".repeat(32)}`,
+      valueUBA: 1_000_000n,
+      feeUBA: 0n,
+      firstUnderlyingBlock: 100n,
+      lastUnderlyingBlock: 200n,
+      lastUnderlyingTimestamp: 1_700_000_100n,
+      status: "EXECUTION_READY",
+    });
+    const proofRequest = database.createProofRequest({
+      incidentId: incident.id,
+      attestationType: `0x${"11".repeat(32)}`,
+      requestPayloadHash: "0xrequest",
+      status: "CONFIRMED",
+      proofPayload,
+      proofPayloadHash: "0xproof",
+    });
+    database.createExecution({
+      incidentId: incident.id,
+      executorAddress: operator,
+      mode: "testnet_operator_key",
+      status: "PREPARED",
+    });
+    const app = buildApp({ ...config, EXECUTION_MODE: "manual", OPERATOR_ADDRESS: undefined }, { database });
+    const txHash = `0x${"ab".repeat(32)}`;
+
+    const recorded = await app.inject({
+      method: "POST",
+      url: `/incidents/${incident.id}/record-default`,
+      payload: { proofRequestId: proofRequest.id, txHash },
+    });
+    expect(recorded.statusCode).toBe(200);
+    expect(recorded.json().execution.status).toBe("PENDING");
+    expect(recorded.json().execution.txHash).toBe(txHash);
+    expect(recorded.json().incident.status).toBe("EXECUTION_PENDING");
+
+    const withoutPrepared = database.createIncident({
+      chainId: 114,
+      assetManagerAddress: FXRP_ASSET_MANAGER_COSTON2,
+      redemptionRequestId: 101n,
+      agentVault: "0x1111111111111111111111111111111111111111",
+      redeemer: "0x2222222222222222222222222222222222222222",
+      underlyingAddress: "rFixtureXrpAddress",
+      paymentReference: `0x${"44".repeat(32)}`,
+      valueUBA: 1_000_000n,
+      feeUBA: 0n,
+      firstUnderlyingBlock: 100n,
+      lastUnderlyingBlock: 200n,
+      lastUnderlyingTimestamp: 1_700_000_100n,
+      status: "PROOF_CONFIRMED",
+    });
+    const proofTwo = database.createProofRequest({
+      incidentId: withoutPrepared.id,
+      attestationType: `0x${"11".repeat(32)}`,
+      requestPayloadHash: "0xrequest",
+      status: "CONFIRMED",
+      proofPayload,
+      proofPayloadHash: "0xproof",
+    });
+    const rejected = await app.inject({
+      method: "POST",
+      url: `/incidents/${withoutPrepared.id}/record-default`,
+      headers: { "idempotency-key": "record-no-prepared" },
+      payload: { proofRequestId: proofTwo.id, txHash },
+    });
+    expect(rejected.statusCode).toBe(400);
+    expect(rejected.json().error).toBe("DEFAULT_RECORD_FAILED");
+
+    await app.close();
+    database.close();
+  });
 });

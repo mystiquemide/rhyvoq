@@ -740,6 +740,40 @@ export function buildApp(
     }
   });
 
+  app.post<{ Params: { id: string }; Body: unknown }>("/incidents/:id/record-default", async (request, reply) => {
+    const id = operationStates.get(request)?.operationId ?? operationId();
+    try {
+      const incident = database.getIncidentById(incidentId(request.params));
+      const body = objectBody(request.body);
+      const proofRequestId = Number(body.proofRequestId);
+      if (!Number.isSafeInteger(proofRequestId) || proofRequestId < 1) {
+        throw new Error("proofRequestId must be a positive integer");
+      }
+      const proofRequest = database.getProofRequestById(proofRequestId);
+      if (proofRequest.incidentId !== incident.id) {
+        throw new Error("Proof request does not belong to the incident");
+      }
+      if (proofRequest.status !== "CONFIRMED") {
+        throw new Error("Proof request is not confirmed");
+      }
+      const active = database.listExecutions(incident.id).find((execution) => execution.status === "PREPARED");
+      if (!active) {
+        throw new Error("No prepared execution exists for this incident");
+      }
+      const txHash = bytes32Field(body.txHash, "txHash");
+      const now = new Date().toISOString();
+      const execution = database.updateExecution(active.id, {
+        status: "PENDING",
+        txHash,
+        submittedAt: now,
+      });
+      const nextIncident = database.updateIncidentStatus(incident.id, "EXECUTION_PENDING");
+      return serialize({ operationId: id, execution, incident: nextIncident });
+    } catch (error) {
+      return sendError(reply, 400, "DEFAULT_RECORD_FAILED", error);
+    }
+  });
+
   app.post<{ Params: { id: string }; Body: unknown }>("/incidents/:id/execute", async (request, reply) => {
     return executionLock.run(request.params.id, async () => {
       const id = operationStates.get(request)?.operationId ?? operationId();
