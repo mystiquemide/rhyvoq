@@ -9,7 +9,7 @@ Track: Interoperable Asset Products
 Target network: Coston2  
 Deadline: August 14, 2026 at 20:59 UTC, based on the supplied hackathon brief  
 Current stage: Phase 1 PRD draft  
-Repository: Not initialized yet  
+Repository: https://github.com/mystiquemide/rhyvoq
 
 Rhyvoq monitors FXRP redemption requests, checks the payment window and XRP payment reference, prepares the FDC `ReferencedPaymentNonexistence` proof, and submits the documented `redemptionPaymentDefault` action for an authorized operator.
 
@@ -29,7 +29,7 @@ The project name is provisional. Naming research found Rhyvoq provisionally clea
 
 Critical unknowns:
 
-- Exact Coston2 FXRP Asset Manager address and ABI.
+- FDC attestation request and proof retrieval flow.
 - FDC attestation request and proof retrieval flow.
 - Availability of a controlled failed-redemption fixture.
 - Operator approval versus autonomous execution.
@@ -78,3 +78,11 @@ Task 4 passed. Unsafe operator-key mode rejects missing credentials without expo
 ### 2026-08-01 14:08 UTC | Coston2 network verification
 
 Task 5 passed. Live RPC returned chain ID 114. pnpm verify:network passed, wrong chain configuration was rejected, server startup verified configured Coston2 RPC, and curl health returned the verified network.
+
+### 2026-08-01 | FXRP contract verification
+
+Task 6 verifies the official Coston2 FXRP Asset Manager, FTestXRP token, Asset Manager Controller, read functions, and `RedemptionRequested` plus `RedemptionDefault` event ABI. The next task is the typed Asset Manager read adapter. The address guide's Contract Registry recommendation remains the production integration path.
+
+### 2026-08-01 14:12 UTC | FXRP contract verification
+
+Task 6 passed. Official Coston2 FXRP Asset Manager and FTestXRP addresses, deployed bytecode, read functions, and RedemptionRequested plus RedemptionDefault event ABI verified. pnpm build, 10 Vitest tests, and live pnpm verify:fxrp passed.

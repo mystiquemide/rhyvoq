@@ -12,45 +12,45 @@ Task 1: Keep the private repository and checkpoint workflow configured
 Owner: DevOps  
 Complexity: S  
 Depends on: none  
-Status: DONE  
+Status: DONE
 Done when: The private GitHub repository exists, `main` tracks `origin/main`, and checkpoint commits can be pushed.
 
-Task 2: Verify local toolchain and runtime versions  
+Task 2: Verify local toolchain and runtime versions
 Owner: DevOps  
 Complexity: S  
 Depends on: Task 1  
-Status: TODO  
+Status: DONE
 Done when: Node.js, package manager, TypeScript, Docker if required, and curl versions are recorded in the README.
 
-Task 3: Create backend package foundation  
+Task 3: Create backend package foundation
 Owner: Backend  
 Complexity: M  
 Depends on: Task 2  
-Status: TODO  
+Status: DONE
 Done when: A TypeScript backend starts, exposes `GET /health`, and has a passing test command.
 
-Task 4: Add environment validation  
+Task 4: Add environment validation
 Owner: Backend  
 Complexity: S  
 Depends on: Task 3  
-Status: TODO  
+Status: DONE
 Done when: Missing required configuration fails with readable errors and no secret values are logged.
 
 ## Contracts and protocol verification
 
-Task 5: Verify Coston2 network configuration  
+Task 5: Verify Coston2 network configuration
 Owner: Backend  
 Complexity: S  
 Depends on: Task 2  
-Status: TODO  
+Status: DONE
 Critical path  
 Done when: The configured RPC returns chain ID 114 and the service rejects unsupported networks.
 
-Task 6: Verify FXRP Asset Manager address and ABI  
+Task 6: Verify FXRP Asset Manager address and ABI
 Owner: Backend  
 Complexity: M  
 Depends on: Task 5  
-Status: TODO  
+Status: DONE
 Critical path  
 Done when: The exact Coston2 Asset Manager address, ABI, and `RedemptionRequested` event decode are verified from official sources or deployed bytecode.
 

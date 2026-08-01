@@ -4,7 +4,7 @@ Rhyvoq is an FXRP redemption failure recovery operator for Flare.
 
 It monitors redemption requests, checks the XRP payment window, prepares the FDC non-payment proof, and submits the documented redemption-default action for an authorized operator.
 
-Status: backend foundation not started  
+Status: backend foundation in progress
 Network: Coston2  
 Track: Flare Summer Signal, Interoperable Asset Products
 
@@ -33,6 +33,10 @@ When `COSTON2_RPC_URL` is configured, verify the network before starting provide
 `pnpm verify:network`
 
 The command must return Coston2 chain ID `114`.
+
+Verify the official Coston2 FXRP Asset Manager and token configuration:
+
+`pnpm verify:fxrp`
 
 ## Verified toolchain
 

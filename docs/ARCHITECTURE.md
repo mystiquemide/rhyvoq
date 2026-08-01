@@ -9,7 +9,7 @@ Frontend implementation: Deferred until backend verification passes
 
 Rhyvoq is a backend-led incident workflow around the existing Flare FAssets Asset Manager and Flare Data Connector. The MVP will not deploy a replacement protocol contract and will not custody XRP or FXRP.
 
-The backend owns monitoring, state reconciliation, XRP payment verification, FDC request preparation, operator authorization, and evidence generation. The existing Flare protocol owns proof validation, collateral compensation, and the final `RedemptionDefaulted` state.
+The backend owns monitoring, state reconciliation, XRP payment verification, FDC request preparation, operator authorization, and evidence generation. The existing Flare protocol owns proof validation, collateral compensation, and the final `RedemptionDefault` state.
 
 The first implementation uses TypeScript on Node.js with Fastify, `viem`, `xrpl`, Zod, and SQLite for local persistence. The exact package versions and provider APIs must be verified during setup.
 
@@ -34,7 +34,7 @@ The first implementation uses TypeScript on Node.js with Fastify, `viem`, `xrpl`
 - FDC attestation verification.
 - Eligibility checks inside `redemptionPaymentDefault`.
 - Compensation and collateral effects.
-- `RedemptionDefaulted` event emission.
+- `RedemptionDefault` event emission.
 
 ### XRP Ledger provider owns
 
@@ -165,7 +165,7 @@ interface FlareAssetManager {
   getRedemptionRequestedEvents(fromBlock: bigint, toBlock: bigint): Promise<RedemptionRequested[]>;
   getRedemptionState(requestId: bigint): Promise<RedemptionState>;
   buildRedemptionPaymentDefault(requestId: bigint, proof: Hex): Promise<TransactionRequest>;
-  readDefaultEvent(txHash: Hex): Promise<RedemptionDefaulted | null>;
+  readDefaultEvent(txHash: Hex): Promise<RedemptionDefault | null>;
 }
 
 interface XrplPaymentProvider {

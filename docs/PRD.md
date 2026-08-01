@@ -22,7 +22,7 @@ Flare’s official guide documents the workflow:
 4. Create a `ReferencedPaymentNonexistence` FDC attestation request.
 5. Retrieve the proof.
 6. Call `redemptionPaymentDefault` with the proof and redemption request ID.
-7. Confirm the `RedemptionDefaulted` event.
+7. Confirm the `RedemptionDefault` event.
 
 Source: https://dev.flare.network/fassets/developer-guides/fassets-redemption-default
 
