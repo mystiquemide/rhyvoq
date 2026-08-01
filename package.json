@@ -6,13 +6,13 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "start": "node dist/server.js",
-    "dev": "tsx watch src/server.ts",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "dev": "node --env-file-if-exists=.env node_modules/tsx/dist/cli.mjs watch src/server.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify:network": "tsx src/verify-network.ts",
-    "verify:fxrp": "tsx src/protocol/verify-fxrp.ts",
-    "verify:reader": "tsx src/protocol/verify-reader.ts"
+    "verify:network": "node --env-file-if-exists=.env node_modules/tsx/dist/cli.mjs src/verify-network.ts",
+    "verify:fxrp": "node --env-file-if-exists=.env node_modules/tsx/dist/cli.mjs src/protocol/verify-fxrp.ts",
+    "verify:reader": "node --env-file-if-exists=.env node_modules/tsx/dist/cli.mjs src/protocol/verify-reader.ts"
   },
   "dependencies": {
     "fastify": "^5.6.1",

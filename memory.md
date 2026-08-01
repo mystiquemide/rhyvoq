@@ -195,3 +195,7 @@ Live built-server smoke passed on port 3310 with a file-backed SQLite database. 
 ### 2026-08-01 16:14 UTC | Audit remediation checkpoint 4
 
 Closed the durable idempotency fallback edge case by using a fresh UUID whenever the client omits Idempotency-Key, preventing request-id collisions after restart. Validation: pnpm typecheck, pnpm build, and pnpm test passed with 62 tests.
+
+### 2026-08-01 16:24 UTC | Operator credential setup
+
+Generated a fresh local Coston2 operator wallet. The private key is stored only in the ignored .env with mode 600; the public address was verified against the key. Public Coston2 RPC, XRPL Testnet RPC, and development FDC verifier settings were added to .env and the safe template. Node env-file loading was added to start, dev, and verification scripts. Validation: pnpm verify:network returned Coston2 chain ID 114, the built server loaded .env, and /health reported all three providers configured. Faucet funding is pending.
