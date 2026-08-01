@@ -28,6 +28,20 @@ Rhyvoq must never claim a recovery, proof, or transaction without a real receipt
 
 Backend setup instructions will be added after the architecture and task plan are approved. Copy `.env.example` to `.env` and never commit the resulting file.
 
+## Verified toolchain
+
+Recorded on the backend start checkpoint:
+
+- Node.js `v22.23.0`
+- npm `10.9.8`
+- pnpm `11.8.0`
+- curl `8.5.0`
+- Docker `29.1.3`
+- GitHub CLI `2.45.0`
+- Git `2.43.0`
+
+TypeScript is installed as a project dependency rather than globally.
+
 ## License
 
 To be selected before the first public release.

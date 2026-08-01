@@ -62,3 +62,7 @@ Private GitHub repository setup files added. Backend work is intentionally pendi
 ### 2026-08-01 13:59 UTC | Planning checkpoint
 
 Architecture, deferred frontend design, and backend-first task plan added. No application code written. Validation: shell logger executed successfully.
+
+### 2026-08-01 14:01 UTC | Toolchain verification
+
+Task 2 passed. Node v22.23.0, npm 10.9.8, pnpm 11.8.0, curl 8.5.0, Docker 29.1.3, GitHub CLI 2.45.0, and Git 2.43.0 verified. Worktree was clean before the checkpoint.
