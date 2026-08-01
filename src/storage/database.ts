@@ -267,6 +267,21 @@ export class RhyvoqDatabase {
     };
   }
 
+  listIncidents(): IncidentRecord[] {
+    return this.database.prepare("SELECT id FROM incidents ORDER BY id DESC").all()
+      .map((result) => this.getIncidentById(integer(row(result).id)));
+  }
+
+  updateIncidentStatus(id: number, status: IncidentStatus): IncidentRecord {
+    this.getIncidentById(id);
+    this.database.prepare(`
+      UPDATE incidents
+      SET status = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(status, id);
+    return this.getIncidentById(id);
+  }
+
   findIncident(chainId: number, assetManagerAddress: string, redemptionRequestId: bigint): IncidentRecord | null {
     const result = this.database.prepare(`
       SELECT id FROM incidents
@@ -382,10 +397,45 @@ export class RhyvoqDatabase {
     return this.executionFromRow(result);
   }
 
+  updateExecution(
+    id: number,
+    patch: Partial<Pick<ExecutionRecord, "txHash" | "status" | "failureCode" | "submittedAt" | "confirmedAt">>,
+  ): ExecutionRecord {
+    const current = this.executionById(id);
+    const next = {
+      txHash: patch.txHash === undefined ? current.txHash : patch.txHash,
+      status: patch.status === undefined ? current.status : patch.status,
+      failureCode: patch.failureCode === undefined ? current.failureCode : patch.failureCode,
+      submittedAt: patch.submittedAt === undefined ? current.submittedAt : patch.submittedAt,
+      confirmedAt: patch.confirmedAt === undefined ? current.confirmedAt : patch.confirmedAt,
+    };
+    this.database.prepare(`
+      UPDATE executions
+      SET tx_hash = ?, status = ?, failure_code = ?, submitted_at = ?, confirmed_at = ?
+      WHERE id = ?
+    `).run(
+      next.txHash,
+      next.status,
+      next.failureCode,
+      next.submittedAt,
+      next.confirmedAt,
+      id,
+    );
+    return this.executionById(id);
+  }
+
   listExecutions(incidentId: number): ExecutionRecord[] {
     return this.database.prepare(
       "SELECT * FROM executions WHERE incident_id = ? ORDER BY id",
     ).all(incidentId).map((result) => this.executionFromRow(result));
+  }
+
+  private executionById(id: number): ExecutionRecord {
+    const result = this.database.prepare("SELECT * FROM executions WHERE id = ?").get(id);
+    if (!result) {
+      throw new Error(`Execution ${id} not found`);
+    }
+    return this.executionFromRow(result);
   }
 
   private paymentCheckFromRow(value: unknown): PaymentCheckRecord {

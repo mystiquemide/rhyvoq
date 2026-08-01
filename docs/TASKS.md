@@ -144,7 +144,7 @@ Task 18: Add incident API routes
 Owner: Backend  
 Complexity: M  
 Depends on: Tasks 10 through 17  
-Status: TODO  
+Status: DONE
 Critical path  
 Done when: Health, incident list, detail, payment check, proof request, proof status, prepare, execute, and fixture routes return documented JSON.
 

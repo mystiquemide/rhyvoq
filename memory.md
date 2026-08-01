@@ -170,3 +170,7 @@ Task 16 passed. DA Layer proof polling now handles pending, confirmed, and faile
 ### 2026-08-01 15:12 UTC | Task 17 complete: transaction execution service
 
 Added manual transaction preparation and restricted Coston2 operator-key execution with network, contract target, operator authorization, replay, and receipt-status checks. Added injected execution tests and verified 51 tests plus TypeScript build.
+
+### 2026-08-01 15:15 UTC | Task 18 complete: incident API routes
+
+Added curl-testable Fastify routes for fixture creation, incident list/detail, XRPL payment checks, FDC requests, proof status, default preparation, and execution. Added API integration coverage for the full backend flow and explicit unavailable-provider errors.

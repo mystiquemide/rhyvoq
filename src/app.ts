@@ -1,8 +1,240 @@
-import Fastify, { type FastifyInstance } from "fastify";
+import { createHash, randomUUID } from "node:crypto";
+import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
+import type { Address, Hex } from "viem";
 import { loadConfig, providerConfiguration, type AppConfig } from "./config.js";
+import type { RedemptionRequestState } from "./protocol/asset-manager-reader.js";
+import type { FdcRequestProvider, ReferencedPaymentNonexistenceRequestBody } from "./providers/fdc.js";
+import {
+  parseReferencedPaymentNonexistencePayload,
+} from "./providers/fdc-proof.js";
+import { findMatchingXrplPayment, type PaymentMatchInput } from "./providers/xrpl-matcher.js";
+import type { XrplPaymentProvider } from "./providers/xrpl.js";
+import { ExecutionService, type ExecutionContext } from "./services/execution.js";
+import { ProofStatePoller } from "./services/proof-poller.js";
+import {
+  RhyvoqDatabase,
+  type IncidentRecord,
+  type IncidentStatus,
+  type ProofRequestRecord,
+} from "./storage/database.js";
 
-export function buildApp(config: AppConfig = loadConfig()): FastifyInstance {
+export interface AssetManagerStateReader {
+  getRedemptionRequestState(requestId: bigint): Promise<RedemptionRequestState>;
+}
+
+export interface AppDependencies {
+  database?: RhyvoqDatabase;
+  paymentProvider?: XrplPaymentProvider;
+  fdcRequestProvider?: FdcRequestProvider;
+  proofPoller?: ProofStatePoller;
+  assetManagerReader?: AssetManagerStateReader;
+  executionService?: Pick<ExecutionService, "prepare" | "execute">;
+}
+
+interface RouteBody {
+  [key: string]: unknown;
+}
+
+function objectBody(value: unknown): RouteBody {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  return value as RouteBody;
+}
+
+function stringField(value: unknown, field: string, fallback?: string): string {
+  if (value === undefined && fallback !== undefined) {
+    return fallback;
+  }
+  if (typeof value !== "string" || value.length === 0) {
+    throw new Error(`${field} must be a non-empty string`);
+  }
+  return value;
+}
+
+function bigintField(value: unknown, field: string, fallback?: bigint): bigint {
+  if (value === undefined && fallback !== undefined) {
+    return fallback;
+  }
+  if (typeof value !== "string" && typeof value !== "number" && typeof value !== "bigint") {
+    throw new Error(`${field} must be an integer`);
+  }
+  try {
+    const parsed = BigInt(value);
+    if (parsed < 0n) {
+      throw new Error();
+    }
+    return parsed;
+  } catch {
+    throw new Error(`${field} must be a non-negative integer`);
+  }
+}
+
+function safeLedgerIndex(value: bigint, field: string): number {
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error(`${field} is outside the XRPL ledger index range`);
+  }
+  return Number(value);
+}
+
+function bytes32Field(value: unknown, field: string, fallback?: Hex): Hex {
+  const parsed = stringField(value, field, fallback);
+  if (!/^0x[0-9a-fA-F]{64}$/.test(parsed)) {
+    throw new Error(`${field} must be exactly 32 bytes`);
+  }
+  return parsed as Hex;
+}
+
+function serialize(value: unknown): unknown {
+  if (typeof value === "bigint") {
+    return value.toString();
+  }
+  if (Array.isArray(value)) {
+    return value.map(serialize);
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, nested]) => [key, serialize(nested)]),
+    );
+  }
+  return value;
+}
+
+function hashPayload(value: unknown): string {
+  return `0x${createHash("sha256").update(JSON.stringify(serialize(value))).digest("hex")}`;
+}
+
+function operationId(): string {
+  return randomUUID();
+}
+
+function incidentId(params: { id: string }): number {
+  const parsed = Number(params.id);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw new Error("Incident ID must be a positive integer");
+  }
+  return parsed;
+}
+
+function sendError(reply: FastifyReply, statusCode: number, code: string, error: unknown): FastifyReply {
+  return reply.code(statusCode).send({
+    error: code,
+    message: error instanceof Error ? error.message : String(error),
+  });
+}
+
+function activeExecutionStatus(status: string | undefined): ExecutionContext["executionStatus"] {
+  if (status === "PENDING") return "SUBMITTED";
+  if (status === "CONFIRMED") return "CONFIRMED";
+  return "NOT_STARTED";
+}
+
+function paymentInput(incident: IncidentRecord, body: RouteBody): PaymentMatchInput {
+  const min = bigintField(body.ledgerIndexMin, "ledgerIndexMin", incident.firstUnderlyingBlock);
+  const max = bigintField(body.ledgerIndexMax, "ledgerIndexMax", incident.lastUnderlyingBlock);
+  return {
+    destination: stringField(body.destination, "destination", incident.underlyingAddress),
+    ledgerIndexMin: safeLedgerIndex(min, "ledgerIndexMin"),
+    ledgerIndexMax: safeLedgerIndex(max, "ledgerIndexMax"),
+    expectedAmountDrops: bigintField(body.expectedAmountDrops, "expectedAmountDrops", incident.valueUBA),
+    expectedPaymentReference: bytes32Field(
+      body.expectedPaymentReference,
+      "expectedPaymentReference",
+      incident.paymentReference as Hex,
+    ),
+  };
+}
+
+function proofRequestBody(incident: IncidentRecord, body: RouteBody): ReferencedPaymentNonexistenceRequestBody {
+  return {
+    minimalBlockNumber: bigintField(body.minimalBlockNumber, "minimalBlockNumber", incident.firstUnderlyingBlock),
+    deadlineBlockNumber: bigintField(body.deadlineBlockNumber, "deadlineBlockNumber", incident.lastUnderlyingBlock),
+    deadlineTimestamp: bigintField(body.deadlineTimestamp, "deadlineTimestamp", incident.lastUnderlyingTimestamp),
+    destinationAddressHash: bytes32Field(body.destinationAddressHash, "destinationAddressHash"),
+    amount: bigintField(body.amount, "amount", incident.valueUBA),
+    standardPaymentReference: bytes32Field(
+      body.standardPaymentReference,
+      "standardPaymentReference",
+      incident.paymentReference as Hex,
+    ),
+    checkSourceAddresses: false,
+    sourceAddressesRoot: `0x${"00".repeat(32)}`,
+  };
+}
+
+function executionContext(
+  incident: IncidentRecord,
+  proofRequest: ProofRequestRecord,
+  readerState: RedemptionRequestState,
+  executionStatus: ExecutionContext["executionStatus"],
+): ExecutionContext {
+  if (!proofRequest.proofPayload) {
+    throw new Error("Proof payload is not confirmed");
+  }
+  const proof = parseReferencedPaymentNonexistencePayload(proofRequest.proofPayload);
+  const requestBody = proof.data.requestBody;
+  if (
+    requestBody.amount !== incident.valueUBA
+    || requestBody.minimalBlockNumber !== incident.firstUnderlyingBlock
+    || requestBody.deadlineBlockNumber !== incident.lastUnderlyingBlock
+    || requestBody.deadlineTimestamp !== incident.lastUnderlyingTimestamp
+    || requestBody.standardPaymentReference.toLowerCase() !== incident.paymentReference.toLowerCase()
+  ) {
+    throw new Error("FDC proof does not match the persisted redemption incident");
+  }
+  return {
+    chainId: incident.chainId,
+    assetManager: incident.assetManagerAddress as Address,
+    requestId: incident.redemptionRequestId,
+    requestState: readerState,
+    proof,
+    expectedPayment: {
+      minimalBlockNumber: requestBody.minimalBlockNumber,
+      deadlineBlockNumber: requestBody.deadlineBlockNumber,
+      deadlineTimestamp: requestBody.deadlineTimestamp,
+      destinationAddressHash: requestBody.destinationAddressHash,
+      amount: requestBody.amount,
+      standardPaymentReference: requestBody.standardPaymentReference,
+    },
+    executionStatus,
+  };
+}
+
+function defaultFixtureBody(body: RouteBody) {
+  return {
+    chainId: 114,
+    assetManagerAddress: "0xc1Ca88b937d0b528842F95d5731ffB586f4fbDFA",
+    redemptionRequestId: bigintField(body.redemptionRequestId, "redemptionRequestId", 1n),
+    agentVault: stringField(body.agentVault, "agentVault", "0x1111111111111111111111111111111111111111"),
+    redeemer: stringField(body.redeemer, "redeemer", "0x2222222222222222222222222222222222222222"),
+    underlyingAddress: stringField(body.underlyingAddress, "underlyingAddress", "rFixtureXrpAddress"),
+    paymentReference: bytes32Field(
+      body.paymentReference,
+      "paymentReference",
+      `0x${"44".repeat(32)}` as Hex,
+    ),
+    valueUBA: bigintField(body.valueUBA, "valueUBA", 1_000_000n),
+    firstUnderlyingBlock: bigintField(body.firstUnderlyingBlock, "firstUnderlyingBlock", 100n),
+    lastUnderlyingBlock: bigintField(body.lastUnderlyingBlock, "lastUnderlyingBlock", 200n),
+    lastUnderlyingTimestamp: bigintField(body.lastUnderlyingTimestamp, "lastUnderlyingTimestamp", 1_700_000_100n),
+    status: "DISCOVERED" as const,
+    sourceTxHash: typeof body.sourceTxHash === "string" ? body.sourceTxHash : null,
+  };
+}
+
+export function buildApp(
+  config: AppConfig = loadConfig(),
+  dependencies: AppDependencies = {},
+): FastifyInstance {
   const app = Fastify({ logger: false });
+  const database = dependencies.database ?? new RhyvoqDatabase();
+  const ownsDatabase = dependencies.database === undefined;
+
+  app.addHook("onClose", async () => {
+    if (ownsDatabase) {
+      database.close();
+    }
+  });
 
   app.get("/health", async () => ({
     status: "ok",
@@ -15,6 +247,205 @@ export function buildApp(config: AppConfig = loadConfig()): FastifyInstance {
     executionMode: config.EXECUTION_MODE,
     providers: providerConfiguration(config),
   }));
+
+  app.get("/incidents", async () => serialize({
+    incidents: database.listIncidents(),
+    count: database.listIncidents().length,
+  }));
+
+  app.get<{ Params: { id: string } }>("/incidents/:id", async (request, reply) => {
+    try {
+      const id = incidentId(request.params);
+      const incident = database.getIncidentById(id);
+      return serialize({
+        incident,
+        paymentChecks: database.listPaymentChecks(id),
+        proofRequests: database.listProofRequests(id),
+        executions: database.listExecutions(id),
+      });
+    } catch (error) {
+      return sendError(reply, 404, "INCIDENT_NOT_FOUND", error);
+    }
+  });
+
+  app.post<{ Body: unknown }>("/fixtures/redemption", async (request, reply) => {
+    const id = operationId();
+    try {
+      const incident = database.createIncident(defaultFixtureBody(objectBody(request.body)));
+      return reply.code(201).send(serialize({ operationId: id, fixture: true, incident }));
+    } catch (error) {
+      return sendError(reply, 409, "FIXTURE_REJECTED", error);
+    }
+  });
+
+  app.post<{ Params: { id: string }; Body: unknown }>("/incidents/:id/payment-check", async (request, reply) => {
+    const id = operationId();
+    try {
+      const incident = database.getIncidentById(incidentId(request.params));
+      if (!dependencies.paymentProvider) {
+        return sendError(reply, 503, "XRPL_PROVIDER_UNAVAILABLE", "XRPL payment provider is not configured");
+      }
+      const input = paymentInput(incident, objectBody(request.body));
+      const result = await findMatchingXrplPayment(dependencies.paymentProvider, input);
+      const check = database.createPaymentCheck({
+        incidentId: incident.id,
+        provider: "xrpl",
+        matched: result.status === "MATCHED",
+        transactionHash: result.payment?.hash ?? null,
+        rawReference: result.payment?.memos[0]?.memoData ?? null,
+        errorCode: result.status === "MATCHED" ? null : result.status,
+      });
+      const nextIncident = database.updateIncidentStatus(
+        incident.id,
+        result.status === "MATCHED" ? "PAYMENT_FOUND" : "PAYMENT_CHECK_FAILED",
+      );
+      return serialize({ operationId: id, result, check, incident: nextIncident });
+    } catch (error) {
+      return sendError(reply, 400, "PAYMENT_CHECK_FAILED", error);
+    }
+  });
+
+  app.post<{ Params: { id: string }; Body: unknown }>("/incidents/:id/proof-request", async (request, reply) => {
+    const id = operationId();
+    try {
+      const incident = database.getIncidentById(incidentId(request.params));
+      if (!dependencies.fdcRequestProvider) {
+        return sendError(reply, 503, "FDC_PROVIDER_UNAVAILABLE", "FDC request provider is not configured");
+      }
+      const body = objectBody(request.body);
+      const requestBody = proofRequestBody(incident, body);
+      const prepared = await dependencies.fdcRequestProvider.prepareReferencedPaymentNonexistence(requestBody);
+      const proofRequest = database.createProofRequest({
+        incidentId: incident.id,
+        attestationType: prepared.attestationType,
+        requestPayloadHash: hashPayload(requestBody),
+        requestId: typeof body.requestId === "string" ? body.requestId : null,
+        votingRoundId: body.votingRoundId === undefined ? null : bigintField(body.votingRoundId, "votingRoundId"),
+        requestBytes: prepared.abiEncodedRequest,
+        status: "PENDING",
+      });
+      const nextIncident = database.updateIncidentStatus(incident.id, "PROOF_REQUESTED");
+      return reply.code(201).send(serialize({ operationId: id, proofRequest, incident: nextIncident }));
+    } catch (error) {
+      return sendError(reply, 400, "PROOF_REQUEST_REJECTED", error);
+    }
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { poll?: string; proofRequestId?: string } }>("/incidents/:id/proof", async (request, reply) => {
+    try {
+      const id = incidentId(request.params);
+      database.getIncidentById(id);
+      let requests = database.listProofRequests(id);
+      if (request.query.poll === "true" && dependencies.proofPoller && requests.length > 0) {
+        const selected = request.query.proofRequestId
+          ? Number(request.query.proofRequestId)
+          : requests.at(-1)?.id;
+        if (selected !== undefined) {
+          await dependencies.proofPoller.poll(selected);
+          const current = database.getProofRequestById(selected);
+          database.updateIncidentStatus(
+            id,
+            current.status === "CONFIRMED"
+              ? "PROOF_CONFIRMED"
+              : current.status === "FAILED" ? "PROOF_FAILED" : "PROOF_REQUESTED",
+          );
+        }
+        requests = database.listProofRequests(id);
+      }
+      return serialize({ incident: database.getIncidentById(id), proofRequests: requests });
+    } catch (error) {
+      return sendError(reply, 404, "PROOF_STATUS_UNAVAILABLE", error);
+    }
+  });
+
+  app.post<{ Params: { id: string }; Body: unknown }>("/incidents/:id/prepare-default", async (request, reply) => {
+    const id = operationId();
+    try {
+      const incident = database.getIncidentById(incidentId(request.params));
+      if (!dependencies.executionService || !dependencies.assetManagerReader) {
+        return sendError(reply, 503, "EXECUTION_PREPARATION_UNAVAILABLE", "Asset Manager reader and execution service are required");
+      }
+      const body = objectBody(request.body);
+      const proofRequestId = Number(body.proofRequestId);
+      if (!Number.isSafeInteger(proofRequestId) || proofRequestId < 1) {
+        throw new Error("proofRequestId must be a positive integer");
+      }
+      const proofRequest = database.getProofRequestById(proofRequestId);
+      if (proofRequest.incidentId !== incident.id) {
+        throw new Error("Proof request does not belong to the incident");
+      }
+      if (proofRequest.status !== "CONFIRMED" || !proofRequest.proofPayload) {
+        throw new Error("Proof request is not confirmed");
+      }
+      const state = await dependencies.assetManagerReader.getRedemptionRequestState(incident.redemptionRequestId);
+      const existing = database.listExecutions(incident.id).find((execution) =>
+        execution.status === "PREPARED" || execution.status === "PENDING" || execution.status === "CONFIRMED");
+      if (existing) {
+        throw new Error("An active execution already exists for this incident");
+      }
+      const prepared = dependencies.executionService.prepare(
+        executionContext(incident, proofRequest, state, "NOT_STARTED"),
+      );
+      const executorAddress = stringField(
+        body.executorAddress,
+        "executorAddress",
+        config.OPERATOR_ADDRESS ?? "manual-review",
+      );
+      const execution = database.createExecution({
+        incidentId: incident.id,
+        executorAddress,
+        mode: config.EXECUTION_MODE,
+        status: "PREPARED",
+      });
+      const nextIncident = database.updateIncidentStatus(incident.id, "EXECUTION_READY");
+      return serialize({ operationId: id, prepared, execution, incident: nextIncident });
+    } catch (error) {
+      return sendError(reply, 400, "DEFAULT_PREPARATION_FAILED", error);
+    }
+  });
+
+  app.post<{ Params: { id: string }; Body: unknown }>("/incidents/:id/execute", async (request, reply) => {
+    const id = operationId();
+    try {
+      const incident = database.getIncidentById(incidentId(request.params));
+      if (!dependencies.executionService || !dependencies.assetManagerReader) {
+        return sendError(reply, 503, "EXECUTION_UNAVAILABLE", "Asset Manager reader and execution service are required");
+      }
+      const body = objectBody(request.body);
+      const active = database.listExecutions(incident.id).find((execution) => execution.status === "PREPARED");
+      if (!active) {
+        throw new Error("No prepared execution exists for this incident");
+      }
+      const proofRequestId = Number(body.proofRequestId);
+      const proofRequest = database.getProofRequestById(proofRequestId);
+      const state = await dependencies.assetManagerReader.getRedemptionRequestState(incident.redemptionRequestId);
+      const context = executionContext(incident, proofRequest, state, activeExecutionStatus(active.status));
+      const prepared = dependencies.executionService.prepare({ ...context, executionStatus: "NOT_STARTED" });
+      const callerAddress = stringField(body.operatorAddress, "operatorAddress", config.OPERATOR_ADDRESS) as Address;
+      const result = await dependencies.executionService.execute(context, prepared.transaction, callerAddress);
+      const now = new Date().toISOString();
+      const execution = result.status === "CONFIRMED"
+        ? database.updateExecution(active.id, {
+            status: "CONFIRMED",
+            txHash: result.txHash,
+            submittedAt: now,
+            confirmedAt: now,
+          })
+        : database.updateExecution(active.id, {
+            status: "FAILED",
+            txHash: result.txHash,
+            submittedAt: now,
+            failureCode: result.failureCode,
+          });
+      const nextIncident = database.updateIncidentStatus(
+        incident.id,
+        result.status === "CONFIRMED" ? "EXECUTION_PENDING" : "EXECUTION_FAILED",
+      );
+      return serialize({ operationId: id, result, execution, incident: nextIncident });
+    } catch (error) {
+      return sendError(reply, 400, "DEFAULT_EXECUTION_FAILED", error);
+    }
+  });
 
   return app;
 }

@@ -228,6 +228,8 @@ Development and testnet-only endpoint for loading a labelled fixture. Disabled i
 
 All mutation endpoints return an operation ID and current state. They are idempotent by incident and operation key.
 
+The current backend exposes these routes through Fastify and keeps provider clients injectable for curl and fixture tests. A fixture is explicitly marked in its response, and execution remains unavailable unless the Asset Manager reader and execution service are supplied.
+
 ## 8. Security model
 
 - No seed phrase input.

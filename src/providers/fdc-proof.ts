@@ -64,7 +64,13 @@ function parseJsonLossless(payload: string): unknown {
   });
 }
 
-function parseProof(payload: unknown): ReferencedPaymentNonexistenceProof {
+export function parseReferencedPaymentNonexistencePayload(
+  payload: string,
+): ReferencedPaymentNonexistenceProof {
+  return parseReferencedPaymentNonexistenceProof(parseJsonLossless(payload));
+}
+
+export function parseReferencedPaymentNonexistenceProof(payload: unknown): ReferencedPaymentNonexistenceProof {
   const root = object(payload, "proof response");
   if (!Array.isArray(root.proof)) {
     throw new Error("Invalid FDC merkle proof");
@@ -154,7 +160,7 @@ export class FlareFdcDataAvailabilityProvider implements FdcProofProvider {
     const root = object(parsed, "response");
     if (root.response !== undefined && Array.isArray(root.proof)) {
       try {
-        return { status: "CONFIRMED", proof: parseProof(parsed), rawPayload };
+        return { status: "CONFIRMED", proof: parseReferencedPaymentNonexistenceProof(parsed), rawPayload };
       } catch (error) {
         return {
           status: "FAILED",
