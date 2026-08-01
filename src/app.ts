@@ -10,6 +10,7 @@ import {
 import { findMatchingXrplPayment, type PaymentMatchInput } from "./providers/xrpl-matcher.js";
 import type { XrplPaymentProvider } from "./providers/xrpl.js";
 import { ExecutionService, type ExecutionContext } from "./services/execution.js";
+import { ExecutionLock } from "./services/execution-lock.js";
 import { ProofStatePoller } from "./services/proof-poller.js";
 import {
   RhyvoqDatabase,
@@ -29,6 +30,7 @@ export interface AppDependencies {
   proofPoller?: ProofStatePoller;
   assetManagerReader?: AssetManagerStateReader;
   executionService?: Pick<ExecutionService, "prepare" | "execute">;
+  executionLock?: ExecutionLock;
 }
 
 interface RouteBody {
@@ -101,7 +103,7 @@ function serialize(value: unknown): unknown {
 }
 
 function hashPayload(value: unknown): string {
-  return `0x${createHash("sha256").update(JSON.stringify(serialize(value))).digest("hex")}`;
+  return `0x${createHash("sha256").update(JSON.stringify(serialize(value)) ?? "null").digest("hex")}`;
 }
 
 function operationId(): string {
@@ -229,6 +231,92 @@ export function buildApp(
   const app = Fastify({ logger: false });
   const database = dependencies.database ?? new RhyvoqDatabase();
   const ownsDatabase = dependencies.database === undefined;
+  const executionLock = dependencies.executionLock ?? new ExecutionLock();
+  interface OperationRequestState {
+    operationKey: string;
+    operationId: string;
+    startedAt: number;
+    replayed: boolean;
+  }
+  const operationStates = new WeakMap<object, OperationRequestState>();
+
+  app.addHook("onRequest", async (request, reply) => {
+    if (request.method !== "POST") {
+      return;
+    }
+    const route = request.routeOptions.url ?? request.url.split("?")[0];
+    const params = request.params as { id?: string };
+    const parsedIncidentId = params.id === undefined ? null : Number(params.id);
+    const incidentId = typeof parsedIncidentId === "number"
+      && Number.isSafeInteger(parsedIncidentId) && parsedIncidentId > 0
+      ? parsedIncidentId
+      : null;
+    const header = request.headers["idempotency-key"];
+    const providedKey = Array.isArray(header) ? header[0] : header;
+    const requestKey = providedKey ?? (route === "/fixtures/redemption" ? hashPayload(request.body) : "default");
+    const operationKey = `${route}:${incidentId ?? "none"}:${requestKey}`;
+    const reservation = database.reserveOperation({
+      operationKey,
+      operationId: randomUUID(),
+      operation: route,
+      incidentId,
+    });
+    const state: OperationRequestState = {
+      operationKey,
+      operationId: reservation.operation.operationId,
+      startedAt: Date.now(),
+      replayed: !reservation.created,
+    };
+    operationStates.set(request, state);
+
+    if (!reservation.created) {
+      if (reservation.operation.responsePayload !== null) {
+        reply.code(reservation.operation.responseStatus ?? 200);
+        reply.type("application/json");
+        return reply.send(reservation.operation.responsePayload);
+      }
+      return reply.code(409).send({
+        error: "OPERATION_IN_PROGRESS",
+        operationId: reservation.operation.operationId,
+      });
+    }
+  });
+
+  app.addHook("onSend", async (request, reply, payload) => {
+    const state = operationStates.get(request);
+    if (!state || state.replayed) {
+      return payload;
+    }
+    const responsePayload = typeof payload === "string"
+      ? payload
+      : Buffer.isBuffer(payload) ? payload.toString("utf8") : JSON.stringify(payload);
+    let parsed: Record<string, unknown> = {};
+    try {
+      const value = JSON.parse(responsePayload ?? "{}");
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        parsed = value as Record<string, unknown>;
+      }
+    } catch {
+      parsed = {};
+    }
+    const result = parsed.error ? String(parsed.error) : reply.statusCode >= 400 ? "HTTP_ERROR" : "OK";
+    const nestedResult = parsed.result;
+    const nestedExecution = parsed.execution;
+    const txHash = nestedResult && typeof nestedResult === "object" && "txHash" in nestedResult
+      ? String((nestedResult as { txHash: unknown }).txHash)
+      : nestedExecution && typeof nestedExecution === "object" && "txHash" in nestedExecution
+        ? String((nestedExecution as { txHash: unknown }).txHash)
+        : null;
+    database.completeOperation(state.operationKey, {
+      status: reply.statusCode >= 400 ? "FAILED" : "COMPLETED",
+      resultCode: result,
+      durationMs: Date.now() - state.startedAt,
+      txHash,
+      responseStatus: reply.statusCode,
+      responsePayload: responsePayload ?? "null",
+    });
+    return payload;
+  });
 
   app.addHook("onClose", async () => {
     if (ownsDatabase) {
@@ -269,7 +357,7 @@ export function buildApp(
   });
 
   app.post<{ Body: unknown }>("/fixtures/redemption", async (request, reply) => {
-    const id = operationId();
+    const id = operationStates.get(request)?.operationId ?? operationId();
     try {
       const incident = database.createIncident(defaultFixtureBody(objectBody(request.body)));
       return reply.code(201).send(serialize({ operationId: id, fixture: true, incident }));
@@ -279,7 +367,7 @@ export function buildApp(
   });
 
   app.post<{ Params: { id: string }; Body: unknown }>("/incidents/:id/payment-check", async (request, reply) => {
-    const id = operationId();
+    const id = operationStates.get(request)?.operationId ?? operationId();
     try {
       const incident = database.getIncidentById(incidentId(request.params));
       if (!dependencies.paymentProvider) {
@@ -306,7 +394,7 @@ export function buildApp(
   });
 
   app.post<{ Params: { id: string }; Body: unknown }>("/incidents/:id/proof-request", async (request, reply) => {
-    const id = operationId();
+    const id = operationStates.get(request)?.operationId ?? operationId();
     try {
       const incident = database.getIncidentById(incidentId(request.params));
       if (!dependencies.fdcRequestProvider) {
@@ -359,7 +447,7 @@ export function buildApp(
   });
 
   app.post<{ Params: { id: string }; Body: unknown }>("/incidents/:id/prepare-default", async (request, reply) => {
-    const id = operationId();
+    const id = operationStates.get(request)?.operationId ?? operationId();
     try {
       const incident = database.getIncidentById(incidentId(request.params));
       if (!dependencies.executionService || !dependencies.assetManagerReader) {
@@ -405,46 +493,51 @@ export function buildApp(
   });
 
   app.post<{ Params: { id: string }; Body: unknown }>("/incidents/:id/execute", async (request, reply) => {
-    const id = operationId();
-    try {
-      const incident = database.getIncidentById(incidentId(request.params));
-      if (!dependencies.executionService || !dependencies.assetManagerReader) {
-        return sendError(reply, 503, "EXECUTION_UNAVAILABLE", "Asset Manager reader and execution service are required");
+    return executionLock.run(request.params.id, async () => {
+      const id = operationStates.get(request)?.operationId ?? operationId();
+      try {
+        const incident = database.getIncidentById(incidentId(request.params));
+        if (!dependencies.executionService || !dependencies.assetManagerReader) {
+          return sendError(reply, 503, "EXECUTION_UNAVAILABLE", "Asset Manager reader and execution service are required");
+        }
+        const body = objectBody(request.body);
+        const active = database.listExecutions(incident.id).find((execution) => execution.status === "PREPARED");
+        if (!active) {
+          throw new Error("No prepared execution exists for this incident");
+        }
+        const proofRequestId = Number(body.proofRequestId);
+        const proofRequest = database.getProofRequestById(proofRequestId);
+        if (proofRequest.incidentId !== incident.id) {
+          throw new Error("Proof request does not belong to the incident");
+        }
+        const state = await dependencies.assetManagerReader.getRedemptionRequestState(incident.redemptionRequestId);
+        const context = executionContext(incident, proofRequest, state, activeExecutionStatus(active.status));
+        const prepared = dependencies.executionService.prepare({ ...context, executionStatus: "NOT_STARTED" });
+        const callerAddress = stringField(body.operatorAddress, "operatorAddress", config.OPERATOR_ADDRESS) as Address;
+        const result = await dependencies.executionService.execute(context, prepared.transaction, callerAddress);
+        const now = new Date().toISOString();
+        const execution = result.status === "CONFIRMED"
+          ? database.updateExecution(active.id, {
+              status: "CONFIRMED",
+              txHash: result.txHash,
+              submittedAt: now,
+              confirmedAt: now,
+            })
+          : database.updateExecution(active.id, {
+              status: "FAILED",
+              txHash: result.txHash,
+              submittedAt: now,
+              failureCode: result.failureCode,
+            });
+        const nextIncident = database.updateIncidentStatus(
+          incident.id,
+          result.status === "CONFIRMED" ? "EXECUTION_PENDING" : "EXECUTION_FAILED",
+        );
+        return serialize({ operationId: id, result, execution, incident: nextIncident });
+      } catch (error) {
+        return sendError(reply, 400, "DEFAULT_EXECUTION_FAILED", error);
       }
-      const body = objectBody(request.body);
-      const active = database.listExecutions(incident.id).find((execution) => execution.status === "PREPARED");
-      if (!active) {
-        throw new Error("No prepared execution exists for this incident");
-      }
-      const proofRequestId = Number(body.proofRequestId);
-      const proofRequest = database.getProofRequestById(proofRequestId);
-      const state = await dependencies.assetManagerReader.getRedemptionRequestState(incident.redemptionRequestId);
-      const context = executionContext(incident, proofRequest, state, activeExecutionStatus(active.status));
-      const prepared = dependencies.executionService.prepare({ ...context, executionStatus: "NOT_STARTED" });
-      const callerAddress = stringField(body.operatorAddress, "operatorAddress", config.OPERATOR_ADDRESS) as Address;
-      const result = await dependencies.executionService.execute(context, prepared.transaction, callerAddress);
-      const now = new Date().toISOString();
-      const execution = result.status === "CONFIRMED"
-        ? database.updateExecution(active.id, {
-            status: "CONFIRMED",
-            txHash: result.txHash,
-            submittedAt: now,
-            confirmedAt: now,
-          })
-        : database.updateExecution(active.id, {
-            status: "FAILED",
-            txHash: result.txHash,
-            submittedAt: now,
-            failureCode: result.failureCode,
-          });
-      const nextIncident = database.updateIncidentStatus(
-        incident.id,
-        result.status === "CONFIRMED" ? "EXECUTION_PENDING" : "EXECUTION_FAILED",
-      );
-      return serialize({ operationId: id, result, execution, incident: nextIncident });
-    } catch (error) {
-      return sendError(reply, 400, "DEFAULT_EXECUTION_FAILED", error);
-    }
+    });
   });
 
   return app;

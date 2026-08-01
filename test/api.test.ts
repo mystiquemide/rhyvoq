@@ -4,6 +4,7 @@ import { buildApp } from "../src/app.js";
 import type { AppConfig } from "../src/config.js";
 import { FXRP_ASSET_MANAGER_COSTON2 } from "../src/protocol/fxrp.js";
 import { ExecutionService } from "../src/services/execution.js";
+import { ExecutionLock } from "../src/services/execution-lock.js";
 import { RhyvoqDatabase } from "../src/storage/database.js";
 
 const operator = "0x1111111111111111111111111111111111111111" as Address;
@@ -151,5 +152,95 @@ describe("incident API routes", () => {
       .toBe(503);
 
     await app.close();
+  });
+
+  it("replays an idempotent result and serializes different keys through one execution lock", async () => {
+    const database = new RhyvoqDatabase();
+    const incident = database.createIncident({
+      chainId: 114,
+      assetManagerAddress: FXRP_ASSET_MANAGER_COSTON2,
+      redemptionRequestId: 99n,
+      agentVault: "0x1111111111111111111111111111111111111111",
+      redeemer: "0x2222222222222222222222222222222222222222",
+      underlyingAddress: "rFixtureXrpAddress",
+      paymentReference: `0x${"44".repeat(32)}`,
+      valueUBA: 1_000_000n,
+      firstUnderlyingBlock: 100n,
+      lastUnderlyingBlock: 200n,
+      lastUnderlyingTimestamp: 1_700_000_100n,
+      status: "EXECUTION_READY",
+    });
+    const proofRequest = database.createProofRequest({
+      incidentId: incident.id,
+      attestationType: `0x${"11".repeat(32)}`,
+      requestPayloadHash: "0xrequest",
+      status: "CONFIRMED",
+      proofPayload,
+      proofPayloadHash: "0xproof",
+    });
+    database.createExecution({
+      incidentId: incident.id,
+      executorAddress: operator,
+      mode: "testnet_operator_key",
+      status: "PREPARED",
+    });
+    let attempts = 0;
+    const app = buildApp(config, {
+      database,
+      executionLock: new ExecutionLock(),
+      assetManagerReader: {
+        async getRedemptionRequestState() {
+          return { redemptionRequestId: 99n, status: "ACTIVE" } as never;
+        },
+      },
+      executionService: {
+        prepare() {
+          return {
+            status: "PREPARED" as const,
+            network: { name: "Coston2" as const, chainId: 114 },
+            transaction: { to: FXRP_ASSET_MANAGER_COSTON2, data: "0x1234" as Hex, value: 0n },
+          };
+        },
+        async execute() {
+          attempts += 1;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          return {
+            status: "CONFIRMED" as const,
+            txHash: `0x${"bb".repeat(32)}` as Hex,
+            blockNumber: 600n,
+          };
+        },
+      },
+    });
+
+    const responses = await Promise.all([
+      app.inject({
+        method: "POST",
+        url: `/incidents/${incident.id}/execute`,
+        headers: { "idempotency-key": "attempt-a" },
+        payload: { proofRequestId: proofRequest.id, operatorAddress: operator },
+      }),
+      app.inject({
+        method: "POST",
+        url: `/incidents/${incident.id}/execute`,
+        headers: { "idempotency-key": "attempt-b" },
+        payload: { proofRequestId: proofRequest.id, operatorAddress: operator },
+      }),
+    ]);
+
+    expect(attempts).toBe(1);
+    expect(responses.map((response) => response.statusCode).sort()).toEqual([200, 400]);
+    const retry = await app.inject({
+      method: "POST",
+      url: `/incidents/${incident.id}/execute`,
+      headers: { "idempotency-key": "attempt-a" },
+      payload: { proofRequestId: proofRequest.id, operatorAddress: operator },
+    });
+    expect(retry.statusCode).toBe(200);
+    expect(retry.json().result.status).toBe("CONFIRMED");
+    expect(attempts).toBe(1);
+
+    await app.close();
+    database.close();
   });
 });

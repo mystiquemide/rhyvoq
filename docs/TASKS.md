@@ -152,7 +152,7 @@ Task 19: Add idempotency and execution locks
 Owner: Backend  
 Complexity: M  
 Depends on: Tasks 10 and 17  
-Status: TODO  
+Status: DONE
 Critical path  
 Done when: Concurrent duplicate requests produce one operation and one execution attempt.
 

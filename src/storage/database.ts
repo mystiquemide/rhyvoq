@@ -18,6 +18,7 @@ export type IncidentStatus =
 export type ProofRequestStatus = "PENDING" | "CONFIRMED" | "REJECTED" | "FAILED";
 export type ExecutionMode = "manual" | "testnet_operator_key";
 export type ExecutionStatus = "PREPARED" | "PENDING" | "CONFIRMED" | "FAILED";
+export type OperationStatus = "IN_PROGRESS" | "COMPLETED" | "FAILED";
 
 export interface CreateIncidentInput {
   chainId: number;
@@ -101,6 +102,26 @@ export interface ExecutionRecord extends CreateExecutionInput {
   confirmedAt: string | null;
 }
 
+export interface CreateOperationInput {
+  operationKey: string;
+  operationId: string;
+  operation: string;
+  incidentId?: number | null;
+}
+
+export interface OperationRecord extends CreateOperationInput {
+  id: number;
+  incidentId: number | null;
+  status: OperationStatus;
+  resultCode: string | null;
+  durationMs: number | null;
+  txHash: string | null;
+  responseStatus: number | null;
+  responsePayload: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 const SCHEMA = `
   PRAGMA foreign_keys = ON;
 
@@ -165,6 +186,22 @@ const SCHEMA = `
   CREATE UNIQUE INDEX IF NOT EXISTS executions_one_active_per_incident
     ON executions (incident_id)
     WHERE status IN ('PREPARED', 'PENDING', 'CONFIRMED');
+
+  CREATE TABLE IF NOT EXISTS operations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    operation_key TEXT NOT NULL UNIQUE,
+    operation_id TEXT NOT NULL UNIQUE,
+    operation TEXT NOT NULL,
+    incident_id INTEGER REFERENCES incidents(id) ON DELETE CASCADE,
+    status TEXT NOT NULL,
+    result_code TEXT,
+    duration_ms INTEGER,
+    tx_hash TEXT,
+    response_status INTEGER,
+    response_payload TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
 `;
 
 type Row = Record<string, unknown>;
@@ -192,6 +229,10 @@ function integer(value: unknown): number {
     throw new Error("Expected a SQLite integer value");
   }
   return value;
+}
+
+function nullableInteger(value: unknown): number | null {
+  return value === null ? null : integer(value);
 }
 
 function bigintText(value: unknown): bigint {
@@ -430,12 +471,97 @@ export class RhyvoqDatabase {
     ).all(incidentId).map((result) => this.executionFromRow(result));
   }
 
+  reserveOperation(input: CreateOperationInput): { created: boolean; operation: OperationRecord } {
+    try {
+      this.database.prepare(`
+        INSERT INTO operations (operation_key, operation_id, operation, incident_id, status)
+        VALUES (?, ?, ?, ?, 'IN_PROGRESS')
+      `).run(
+        input.operationKey,
+        input.operationId,
+        input.operation,
+        input.incidentId ?? null,
+      );
+      const operation = this.getOperationByKey(input.operationKey);
+      if (!operation) {
+        throw new Error(`Operation ${input.operationKey} was not persisted`);
+      }
+      return { created: true, operation };
+    } catch (error) {
+      const existing = this.getOperationByKey(input.operationKey);
+      if (existing) {
+        return { created: false, operation: existing };
+      }
+      throw error;
+    }
+  }
+
+  getOperationByKey(operationKey: string): OperationRecord | null {
+    const result = this.database.prepare("SELECT * FROM operations WHERE operation_key = ?").get(operationKey);
+    return result ? this.operationFromRow(result) : null;
+  }
+
+  completeOperation(
+    operationKey: string,
+    patch: Pick<OperationRecord, "status" | "resultCode" | "durationMs" | "txHash" | "responseStatus" | "responsePayload">,
+  ): OperationRecord {
+    this.getOperationOrThrow(operationKey);
+    this.database.prepare(`
+      UPDATE operations
+      SET status = ?, result_code = ?, duration_ms = ?, tx_hash = ?,
+          response_status = ?, response_payload = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE operation_key = ?
+    `).run(
+      patch.status,
+      patch.resultCode,
+      patch.durationMs,
+      patch.txHash,
+      patch.responseStatus,
+      patch.responsePayload,
+      operationKey,
+    );
+    return this.getOperationOrThrow(operationKey);
+  }
+
+  listOperations(incidentId: number): OperationRecord[] {
+    return this.database.prepare(
+      "SELECT * FROM operations WHERE incident_id = ? ORDER BY id",
+    ).all(incidentId).map((result) => this.operationFromRow(result));
+  }
+
   private executionById(id: number): ExecutionRecord {
     const result = this.database.prepare("SELECT * FROM executions WHERE id = ?").get(id);
     if (!result) {
       throw new Error(`Execution ${id} not found`);
     }
     return this.executionFromRow(result);
+  }
+
+  private getOperationOrThrow(operationKey: string): OperationRecord {
+    const operation = this.getOperationByKey(operationKey);
+    if (!operation) {
+      throw new Error(`Operation ${operationKey} not found`);
+    }
+    return operation;
+  }
+
+  private operationFromRow(value: unknown): OperationRecord {
+    const record = row(value);
+    return {
+      id: integer(record.id),
+      operationKey: text(record.operation_key),
+      operationId: text(record.operation_id),
+      operation: text(record.operation),
+      incidentId: nullableInteger(record.incident_id),
+      status: text(record.status) as OperationStatus,
+      resultCode: nullableText(record.result_code),
+      durationMs: nullableInteger(record.duration_ms),
+      txHash: nullableText(record.tx_hash),
+      responseStatus: nullableInteger(record.response_status),
+      responsePayload: nullableText(record.response_payload),
+      createdAt: text(record.created_at),
+      updatedAt: text(record.updated_at),
+    };
   }
 
   private paymentCheckFromRow(value: unknown): PaymentCheckRecord {

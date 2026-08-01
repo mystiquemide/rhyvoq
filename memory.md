@@ -174,3 +174,7 @@ Added manual transaction preparation and restricted Coston2 operator-key executi
 ### 2026-08-01 15:15 UTC | Task 18 complete: incident API routes
 
 Added curl-testable Fastify routes for fixture creation, incident list/detail, XRPL payment checks, FDC requests, proof status, default preparation, and execution. Added API integration coverage for the full backend flow and explicit unavailable-provider errors.
+
+### 2026-08-01 15:19 UTC | Task 19 complete: idempotency and execution locks
+
+Added durable SQLite operation reservations and response replay, conflict handling for in-flight duplicates, and a per-incident execution lock. Concurrent API tests prove one execution attempt, and retries replay the stored result.

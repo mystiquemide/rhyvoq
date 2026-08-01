@@ -10,4 +10,6 @@ The database enforces:
 - foreign-key ownership for dependent records
 - one active prepared, pending, or confirmed execution per incident
 
+The operations table also stores mutation idempotency records with the request key, operation ID, status, response payload, result code, duration, and transaction hash when one is available. This lets a retry return the original result after a process restart instead of submitting a second operation.
+
 The current test suite uses an in-memory database. A file-backed database can be passed to `new RhyvoqDatabase(filename)` when the service wiring is added.

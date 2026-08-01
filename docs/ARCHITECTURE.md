@@ -278,6 +278,8 @@ Logs must be structured JSON in production mode and readable text in local devel
 - Process restart: rebuild pending state from SQLite and chain reads.
 - Duplicate request: return the existing operation rather than create a second one.
 
+Mutation requests reserve a durable SQLite operation key before provider work. A completed request replays its stored response, an in-flight duplicate gets a conflict response, and execution requests also pass through a per-incident in-process lock. The executions table retains its partial unique index as the persistence-level guard.
+
 ## 12. Architecture acceptance gates
 
 Before frontend work begins:
