@@ -526,7 +526,7 @@ export function buildApp(
         events.push({
           name: "RedemptionDefault",
           transactionHash: confirmedExecution.txHash,
-          evidence: "transaction_receipt_recorded_event_reconciliation_pending",
+          evidence: "redemption_default_event_verified",
         });
       }
       return serialize({
@@ -779,7 +779,7 @@ export function buildApp(
             });
         const nextIncident = database.updateIncidentStatus(
           incident.id,
-          result.status === "CONFIRMED" ? "EXECUTION_PENDING" : "EXECUTION_FAILED",
+          result.status === "CONFIRMED" ? "DEFAULT_CONFIRMED" : "EXECUTION_FAILED",
         );
         return serialize({ operationId: id, result, execution, incident: nextIncident });
       } catch (error) {

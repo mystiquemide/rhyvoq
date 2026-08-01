@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { Address, Hex } from "viem";
+import { encodeAbiParameters, encodeEventTopics, type Address, type Hex } from "viem";
 import { buildApp, type StructuredOperationLogEntry } from "../src/app.js";
 import type { AppConfig } from "../src/config.js";
 import { hashXrplAddress } from "../src/domain/xrpl-address.js";
 import { RedemptionIngestor } from "../src/ingestion/redemption-ingestor.js";
 import type { RedemptionRequestedEvent } from "../src/protocol/asset-manager-reader.js";
-import { FXRP_ASSET_MANAGER_COSTON2 } from "../src/protocol/fxrp.js";
+import { FXRP_ASSET_MANAGER_ABI, FXRP_ASSET_MANAGER_COSTON2 } from "../src/protocol/fxrp.js";
 import { ExecutionService } from "../src/services/execution.js";
 import { ExecutionLock } from "../src/services/execution-lock.js";
 import { RhyvoqDatabase } from "../src/storage/database.js";
@@ -23,6 +23,24 @@ const config: AppConfig = {
 };
 
 const fixtureDestinationHash = hashXrplAddress("rFixtureXrpAddress");
+function redemptionDefaultLog(requestId: bigint) {
+  return {
+    address: FXRP_ASSET_MANAGER_COSTON2,
+    topics: [...encodeEventTopics({
+      abi: FXRP_ASSET_MANAGER_ABI,
+      eventName: "RedemptionDefault",
+      args: [operator, operator, requestId],
+    })] as Hex[],
+    data: encodeAbiParameters(
+      [
+        { type: "uint256" },
+        { type: "uint256" },
+        { type: "uint256" },
+      ],
+      [1_000_000n, 2n, 3n],
+    ),
+  };
+}
 const proofPayload = `{"response":{"attestationType":"0x${"11".repeat(32)}","sourceId":"0x${"22".repeat(32)}","votingRound":10,"lowestUsedTimestamp":1700000000,"requestBody":{"minimalBlockNumber":100,"deadlineBlockNumber":200,"deadlineTimestamp":1700000100,"destinationAddressHash":"${fixtureDestinationHash}","amount":1000000,"standardPaymentReference":"0x${"44".repeat(32)}","checkSourceAddresses":false,"sourceAddressesRoot":"0x${"00".repeat(32)}"},"responseBody":{"minimalBlockTimestamp":1700000010,"firstOverflowBlockNumber":201,"firstOverflowBlockTimestamp":1700000110}},"proof":["0x${"55".repeat(32)}"]}`;
 
 describe("incident API routes", () => {
@@ -86,7 +104,7 @@ describe("incident API routes", () => {
         chain: {
           async getChainId() { return 114; },
           async waitForTransactionReceipt() {
-            return { status: "success" as const, blockNumber: 500n };
+            return { status: "success" as const, blockNumber: 500n, logs: [redemptionDefaultLog(1n)] };
           },
         },
         wallet: {
@@ -174,7 +192,7 @@ describe("incident API routes", () => {
     });
     expect(executed.statusCode).toBe(200);
     expect(executed.json().result.status).toBe("CONFIRMED");
-    expect(executed.json().incident.status).toBe("EXECUTION_PENDING");
+    expect(executed.json().incident.status).toBe("DEFAULT_CONFIRMED");
     expect(sent).toBe(1);
 
     const evidence = await app.inject({ method: "GET", url: `/incidents/${incidentId}/evidence` });
@@ -184,7 +202,7 @@ describe("incident API routes", () => {
     expect(evidence.json().operations).toEqual(expect.arrayContaining([
       expect.objectContaining({
         stateFrom: "EXECUTION_READY",
-        stateTo: "EXECUTION_PENDING",
+        stateTo: "DEFAULT_CONFIRMED",
         txHash: `0x${"aa".repeat(32)}`,
       }),
     ]));
@@ -414,6 +432,15 @@ describe("incident API routes", () => {
             status: "CONFIRMED" as const,
             txHash: `0x${"bb".repeat(32)}` as Hex,
             blockNumber: 600n,
+            protocolEvent: {
+              name: "RedemptionDefault" as const,
+              requestId: 99n,
+              agentVault: operator,
+              redeemer: operator,
+              redemptionAmountUBA: 1_000_000n,
+              redeemedVaultCollateralWei: 2n,
+              redeemedPoolCollateralWei: 3n,
+            },
           };
         },
       },

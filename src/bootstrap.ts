@@ -7,7 +7,7 @@ import { createCoston2FdcSubmissionProvider } from "./providers/fdc-submit.js";
 import { XrplJsonRpcPaymentProvider } from "./providers/xrpl.js";
 import { FlareFdcVerifierProvider as FdcRequestProvider } from "./providers/fdc.js";
 import { RedemptionIngestor } from "./ingestion/redemption-ingestor.js";
-import { ExecutionService, createCoston2OperatorClients } from "./services/execution.js";
+import { ExecutionService, createCoston2OperatorClients, type ExecutionReceiptLog } from "./services/execution.js";
 import { ProofStatePoller } from "./services/proof-poller.js";
 import { RhyvoqDatabase } from "./storage/database.js";
 import type { AppConfig } from "./config.js";
@@ -93,7 +93,18 @@ export function buildDependencies(
       mode: "manual",
       chain: {
         getChainId: () => publicClient.getChainId(),
-        waitForTransactionReceipt: (input) => publicClient.waitForTransactionReceipt(input),
+        waitForTransactionReceipt: async (input) => {
+          const receipt = await publicClient.waitForTransactionReceipt(input);
+          return {
+            status: receipt.status,
+            blockNumber: receipt.blockNumber,
+            logs: receipt.logs.map((log): ExecutionReceiptLog => ({
+              address: log.address,
+              data: log.data,
+              topics: [...log.topics] as Hex[],
+            })),
+          };
+        },
       },
     });
   }

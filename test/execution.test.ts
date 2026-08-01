@@ -1,12 +1,31 @@
 import { describe, expect, it } from "vitest";
-import type { Address, Hex } from "viem";
-import { FXRP_ASSET_MANAGER_COSTON2 } from "../src/protocol/fxrp.js";
+import { encodeAbiParameters, encodeEventTopics, type Address, type Hex } from "viem";
+import { FXRP_ASSET_MANAGER_ABI, FXRP_ASSET_MANAGER_COSTON2 } from "../src/protocol/fxrp.js";
 import { buildRedemptionPaymentDefaultTransaction } from "../src/protocol/default-transaction.js";
 import { ExecutionService, type ExecutionChain, type ExecutionContext, type ExecutionWallet } from "../src/services/execution.js";
 
 const operator = "0x1111111111111111111111111111111111111111" as Address;
 const destinationAddressHash = `0x${"33".repeat(32)}` as Hex;
 const paymentReference = `0x${"44".repeat(32)}` as Hex;
+
+function redemptionDefaultLog(requestId: bigint) {
+  return {
+    address: FXRP_ASSET_MANAGER_COSTON2,
+    topics: [...encodeEventTopics({
+      abi: FXRP_ASSET_MANAGER_ABI,
+      eventName: "RedemptionDefault",
+      args: [operator, operator, requestId],
+    })] as Hex[],
+    data: encodeAbiParameters(
+      [
+        { type: "uint256" },
+        { type: "uint256" },
+        { type: "uint256" },
+      ],
+      [1_000_000n, 2n, 3n],
+    ),
+  };
+}
 
 const context: ExecutionContext = {
   chainId: 114,
@@ -57,6 +76,7 @@ function chain(overrides: Partial<ExecutionChain> = {}): ExecutionChain {
     waitForTransactionReceipt: async () => ({
       status: "success",
       blockNumber: 500n,
+      logs: [redemptionDefaultLog(42n)],
     }),
     ...overrides,
   };
@@ -118,6 +138,34 @@ describe("transaction execution service", () => {
       status: "CONFIRMED",
       txHash: `0x${"aa".repeat(32)}`,
       blockNumber: 500n,
+      protocolEvent: {
+        name: "RedemptionDefault",
+        requestId: 42n,
+        agentVault: operator,
+        redeemer: operator,
+        redemptionAmountUBA: 1_000_000n,
+        redeemedVaultCollateralWei: 2n,
+        redeemedPoolCollateralWei: 3n,
+      },
+    });
+  });
+
+  it("does not confirm a successful receipt without the matching protocol event", async () => {
+    const service = new ExecutionService({
+      mode: "testnet_operator_key",
+      chain: chain({
+        waitForTransactionReceipt: async () => ({ status: "success", blockNumber: 502n, logs: [] }),
+      }),
+      wallet: wallet(),
+      operatorAddress: operator,
+    });
+    const transaction = service.prepare(context).transaction;
+
+    await expect(service.execute(context, transaction, operator)).resolves.toEqual({
+      status: "FAILED",
+      txHash: `0x${"aa".repeat(32)}`,
+      blockNumber: 502n,
+      failureCode: "PROTOCOL_EVENT_MISSING",
     });
   });
 
@@ -125,7 +173,7 @@ describe("transaction execution service", () => {
     const service = new ExecutionService({
       mode: "testnet_operator_key",
       chain: chain({
-        waitForTransactionReceipt: async () => ({ status: "reverted", blockNumber: 501n }),
+        waitForTransactionReceipt: async () => ({ status: "reverted", blockNumber: 501n, logs: [] }),
       }),
       wallet: wallet(),
       operatorAddress: operator,
