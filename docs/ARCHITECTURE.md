@@ -222,6 +222,10 @@ Re-reads onchain state, validates the proof, and returns the exact transaction r
 
 Submits the prepared transaction only when the configured execution mode and authorization rules allow it.
 
+### `GET /incidents/:id/evidence`
+
+Exports the incident, payment checks, proof metadata, execution receipts, state transitions, and protocol event evidence without returning raw provider credentials or the stored proof payload.
+
 ### `POST /fixtures/redemption`
 
 Development and testnet-only endpoint for loading a labelled fixture. Disabled in production mode.
@@ -268,6 +272,8 @@ Every operation logs:
 - transaction hash when available
 
 Logs must be structured JSON in production mode and readable text in local development.
+
+The API also exposes the same operation records through the incident detail and evidence routes. A transaction receipt is labelled as receipt evidence until the expected `RedemptionDefault` event or direct state confirmation has been reconciled.
 
 ## 11. Failure handling
 

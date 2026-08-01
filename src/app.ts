@@ -15,12 +15,23 @@ import { ProofStatePoller } from "./services/proof-poller.js";
 import {
   RhyvoqDatabase,
   type IncidentRecord,
-  type IncidentStatus,
   type ProofRequestRecord,
 } from "./storage/database.js";
 
 export interface AssetManagerStateReader {
   getRedemptionRequestState(requestId: bigint): Promise<RedemptionRequestState>;
+}
+
+export interface StructuredOperationLogEntry {
+  operationId: string;
+  operation: string;
+  incidentId: number | null;
+  stateFrom: string | null;
+  stateTo: string | null;
+  durationMs: number | null;
+  resultCode: string | null;
+  txHash: string | null;
+  statusCode: number | null;
 }
 
 export interface AppDependencies {
@@ -31,6 +42,7 @@ export interface AppDependencies {
   assetManagerReader?: AssetManagerStateReader;
   executionService?: Pick<ExecutionService, "prepare" | "execute">;
   executionLock?: ExecutionLock;
+  operationLogger?: (entry: StructuredOperationLogEntry) => void;
 }
 
 interface RouteBody {
@@ -239,6 +251,11 @@ export function buildApp(
     replayed: boolean;
   }
   const operationStates = new WeakMap<object, OperationRequestState>();
+  const operationLogger = dependencies.operationLogger ?? ((entry: StructuredOperationLogEntry) => {
+    if (process.env.NODE_ENV === "production") {
+      console.log(JSON.stringify(entry));
+    }
+  });
 
   app.addHook("onRequest", async (request, reply) => {
     if (request.method !== "POST") {
@@ -287,7 +304,7 @@ export function buildApp(
     if (!state || state.replayed) {
       return payload;
     }
-    const responsePayload = typeof payload === "string"
+    let responsePayload = typeof payload === "string"
       ? payload
       : Buffer.isBuffer(payload) ? payload.toString("utf8") : JSON.stringify(payload);
     let parsed: Record<string, unknown> = {};
@@ -299,23 +316,44 @@ export function buildApp(
     } catch {
       parsed = {};
     }
+    if (parsed.operationId === undefined) {
+      parsed.operationId = state.operationId;
+      responsePayload = JSON.stringify(parsed);
+    }
     const result = parsed.error ? String(parsed.error) : reply.statusCode >= 400 ? "HTTP_ERROR" : "OK";
     const nestedResult = parsed.result;
     const nestedExecution = parsed.execution;
-    const txHash = nestedResult && typeof nestedResult === "object" && "txHash" in nestedResult
-      ? String((nestedResult as { txHash: unknown }).txHash)
+    const txHashValue = nestedResult && typeof nestedResult === "object" && "txHash" in nestedResult
+      ? (nestedResult as { txHash: unknown }).txHash
       : nestedExecution && typeof nestedExecution === "object" && "txHash" in nestedExecution
-        ? String((nestedExecution as { txHash: unknown }).txHash)
+        ? (nestedExecution as { txHash: unknown }).txHash
         : null;
-    database.completeOperation(state.operationKey, {
+    const txHash = typeof txHashValue === "string" ? txHashValue : null;
+    const incidentValue = parsed.incident;
+    const stateTo = incidentValue && typeof incidentValue === "object" && "status" in incidentValue
+      ? String((incidentValue as { status: unknown }).status)
+      : null;
+    const completed = database.completeOperation(state.operationKey, {
       status: reply.statusCode >= 400 ? "FAILED" : "COMPLETED",
+      stateTo,
       resultCode: result,
       durationMs: Date.now() - state.startedAt,
       txHash,
       responseStatus: reply.statusCode,
       responsePayload: responsePayload ?? "null",
     });
-    return payload;
+    operationLogger({
+      operationId: completed.operationId,
+      operation: completed.operation,
+      incidentId: completed.incidentId,
+      stateFrom: completed.stateFrom,
+      stateTo: completed.stateTo,
+      durationMs: completed.durationMs,
+      resultCode: completed.resultCode,
+      txHash: completed.txHash,
+      statusCode: completed.responseStatus,
+    });
+    return responsePayload === payload ? payload : responsePayload;
   });
 
   app.addHook("onClose", async () => {
@@ -350,9 +388,54 @@ export function buildApp(
         paymentChecks: database.listPaymentChecks(id),
         proofRequests: database.listProofRequests(id),
         executions: database.listExecutions(id),
+        operations: database.listOperations(id),
       });
     } catch (error) {
       return sendError(reply, 404, "INCIDENT_NOT_FOUND", error);
+    }
+  });
+
+  app.get<{ Params: { id: string } }>("/incidents/:id/evidence", async (request, reply) => {
+    try {
+      const id = incidentId(request.params);
+      const incident = database.getIncidentById(id);
+      const paymentChecks = database.listPaymentChecks(id);
+      const proofRequests = database.listProofRequests(id).map((proofRequest) => {
+        const { proofPayload: _proofPayload, ...metadata } = proofRequest;
+        return metadata;
+      });
+      const executions = database.listExecutions(id);
+      const events: Array<{ name: string; transactionHash: string | null; evidence: string }> = [
+        {
+          name: "RedemptionRequested",
+          transactionHash: incident.sourceTxHash,
+          evidence: incident.sourceTxHash ? "source_transaction_recorded" : "source_transaction_missing",
+        },
+      ];
+      const confirmedExecution = executions.find((execution) => execution.txHash !== null);
+      if (confirmedExecution?.txHash) {
+        events.push({
+          name: "RedemptionDefault",
+          transactionHash: confirmedExecution.txHash,
+          evidence: "transaction_receipt_recorded_event_reconciliation_pending",
+        });
+      }
+      return serialize({
+        evidenceVersion: "1",
+        generatedAt: new Date().toISOString(),
+        protocol: {
+          chainId: incident.chainId,
+          assetManager: incident.assetManagerAddress,
+        },
+        incident,
+        events,
+        paymentChecks,
+        proofRequests,
+        executions,
+        operations: database.listOperations(id),
+      });
+    } catch (error) {
+      return sendError(reply, 404, "EVIDENCE_NOT_FOUND", error);
     }
   });
 

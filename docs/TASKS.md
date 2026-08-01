@@ -160,7 +160,7 @@ Task 20: Add structured logging and evidence export
 Owner: Backend  
 Complexity: S  
 Depends on: Task 18  
-Status: TODO  
+Status: DONE
 Done when: Every operation has an ID, state transition, duration, result code, and transaction hash when available.
 
 ## Frontend, last

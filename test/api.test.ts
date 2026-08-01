@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Address, Hex } from "viem";
-import { buildApp } from "../src/app.js";
+import { buildApp, type StructuredOperationLogEntry } from "../src/app.js";
 import type { AppConfig } from "../src/config.js";
 import { FXRP_ASSET_MANAGER_COSTON2 } from "../src/protocol/fxrp.js";
 import { ExecutionService } from "../src/services/execution.js";
@@ -22,6 +22,7 @@ const proofPayload = `{"response":{"attestationType":"0x${"11".repeat(32)}","sou
 describe("incident API routes", () => {
   it("supports fixture, incident, payment, proof, prepare, and execute flows", async () => {
     const database = new RhyvoqDatabase();
+    const logs: StructuredOperationLogEntry[] = [];
     let sent = 0;
     const app = buildApp(config, {
       database,
@@ -73,6 +74,7 @@ describe("incident API routes", () => {
         },
         operatorAddress: operator,
       }),
+      operationLogger: (entry) => logs.push(entry),
     });
 
     const fixture = await app.inject({
@@ -131,6 +133,21 @@ describe("incident API routes", () => {
     expect(executed.json().result.status).toBe("CONFIRMED");
     expect(executed.json().incident.status).toBe("EXECUTION_PENDING");
     expect(sent).toBe(1);
+
+    const evidence = await app.inject({ method: "GET", url: `/incidents/${incidentId}/evidence` });
+    expect(evidence.statusCode).toBe(200);
+    expect(evidence.json().events).toContainEqual(expect.objectContaining({ name: "RedemptionDefault" }));
+    expect(evidence.json().proofRequests[0]).not.toHaveProperty("proofPayload");
+    expect(evidence.json().operations).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        stateFrom: "EXECUTION_READY",
+        stateTo: "EXECUTION_PENDING",
+        txHash: `0x${"aa".repeat(32)}`,
+      }),
+    ]));
+    expect(logs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ operation: "/incidents/:id/execute", resultCode: "OK" }),
+    ]));
 
     await app.close();
     database.close();

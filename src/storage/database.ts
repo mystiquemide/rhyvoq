@@ -107,12 +107,15 @@ export interface CreateOperationInput {
   operationId: string;
   operation: string;
   incidentId?: number | null;
+  stateFrom?: string | null;
 }
 
 export interface OperationRecord extends CreateOperationInput {
   id: number;
   incidentId: number | null;
   status: OperationStatus;
+  stateFrom: string | null;
+  stateTo: string | null;
   resultCode: string | null;
   durationMs: number | null;
   txHash: string | null;
@@ -194,6 +197,8 @@ const SCHEMA = `
     operation TEXT NOT NULL,
     incident_id INTEGER REFERENCES incidents(id) ON DELETE CASCADE,
     status TEXT NOT NULL,
+    state_from TEXT,
+    state_to TEXT,
     result_code TEXT,
     duration_ms INTEGER,
     tx_hash TEXT,
@@ -250,6 +255,7 @@ export class RhyvoqDatabase {
     this.database = new DatabaseSync(filename);
     this.database.exec(SCHEMA);
     this.ensureProofRequestColumns();
+    this.ensureOperationColumns();
   }
 
   close(): void {
@@ -473,14 +479,20 @@ export class RhyvoqDatabase {
 
   reserveOperation(input: CreateOperationInput): { created: boolean; operation: OperationRecord } {
     try {
+      const stateFrom = input.stateFrom === undefined
+        ? input.incidentId === undefined || input.incidentId === null
+          ? null
+          : this.getIncidentById(input.incidentId).status
+        : input.stateFrom;
       this.database.prepare(`
-        INSERT INTO operations (operation_key, operation_id, operation, incident_id, status)
-        VALUES (?, ?, ?, ?, 'IN_PROGRESS')
+        INSERT INTO operations (operation_key, operation_id, operation, incident_id, status, state_from)
+        VALUES (?, ?, ?, ?, 'IN_PROGRESS', ?)
       `).run(
         input.operationKey,
         input.operationId,
         input.operation,
         input.incidentId ?? null,
+        stateFrom,
       );
       const operation = this.getOperationByKey(input.operationKey);
       if (!operation) {
@@ -503,16 +515,17 @@ export class RhyvoqDatabase {
 
   completeOperation(
     operationKey: string,
-    patch: Pick<OperationRecord, "status" | "resultCode" | "durationMs" | "txHash" | "responseStatus" | "responsePayload">,
+    patch: Pick<OperationRecord, "status" | "stateTo" | "resultCode" | "durationMs" | "txHash" | "responseStatus" | "responsePayload">,
   ): OperationRecord {
     this.getOperationOrThrow(operationKey);
     this.database.prepare(`
       UPDATE operations
-      SET status = ?, result_code = ?, duration_ms = ?, tx_hash = ?,
+      SET status = ?, state_to = ?, result_code = ?, duration_ms = ?, tx_hash = ?,
           response_status = ?, response_payload = ?, updated_at = CURRENT_TIMESTAMP
       WHERE operation_key = ?
     `).run(
       patch.status,
+      patch.stateTo,
       patch.resultCode,
       patch.durationMs,
       patch.txHash,
@@ -554,6 +567,8 @@ export class RhyvoqDatabase {
       operation: text(record.operation),
       incidentId: nullableInteger(record.incident_id),
       status: text(record.status) as OperationStatus,
+      stateFrom: nullableText(record.state_from),
+      stateTo: nullableText(record.state_to),
       resultCode: nullableText(record.result_code),
       durationMs: nullableInteger(record.duration_ms),
       txHash: nullableText(record.tx_hash),
@@ -607,6 +622,20 @@ export class RhyvoqDatabase {
     for (const [name, type] of migrations) {
       if (!names.has(name)) {
         this.database.exec(`ALTER TABLE proof_requests ADD COLUMN ${name} ${type}`);
+      }
+    }
+  }
+
+  private ensureOperationColumns(): void {
+    const columns = this.database.prepare("PRAGMA table_info(operations)").all();
+    const names = new Set(columns.map((value) => String(row(value).name)));
+    const migrations: Array<[string, string]> = [
+      ["state_from", "TEXT"],
+      ["state_to", "TEXT"],
+    ];
+    for (const [name, type] of migrations) {
+      if (!names.has(name)) {
+        this.database.exec(`ALTER TABLE operations ADD COLUMN ${name} ${type}`);
       }
     }
   }

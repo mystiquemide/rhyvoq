@@ -178,3 +178,7 @@ Added curl-testable Fastify routes for fixture creation, incident list/detail, X
 ### 2026-08-01 15:19 UTC | Task 19 complete: idempotency and execution locks
 
 Added durable SQLite operation reservations and response replay, conflict handling for in-flight duplicates, and a per-incident execution lock. Concurrent API tests prove one execution attempt, and retries replay the stored result.
+
+### 2026-08-01 15:23 UTC | Task 20 complete: structured logging and evidence export
+
+Added durable state transitions, operation duration and result codes, transaction hash capture, production JSON operation logging, and GET /incidents/:id/evidence. Full test suite, TypeScript build, and live curl smoke checks passed.
