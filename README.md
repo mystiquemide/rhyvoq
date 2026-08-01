@@ -15,6 +15,9 @@ Phase 1 and repository setup are complete. Backend implementation starts only af
 ## Documents
 
 - [Product requirements](docs/PRD.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Design specification](docs/DESIGN.md)
+- [Task plan](docs/TASKS.md)
 - [Project memory](memory.md)
 
 ## Evidence policy
@@ -28,4 +31,3 @@ Backend setup instructions will be added after the architecture and task plan ar
 ## License
 
 To be selected before the first public release.
-
