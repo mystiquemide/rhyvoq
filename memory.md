@@ -191,3 +191,7 @@ Protocol and evidence hardening added. feeUBA is persisted and subtracted from v
 ### 2026-08-01 16:13 UTC | Audit remediation checkpoint 3
 
 Live built-server smoke passed on port 3310 with a file-backed SQLite database. GET /health returned service status and Coston2/manual configuration, POST /fixtures/redemption persisted incident 1, structured operation logging emitted JSON, and an invalid incident POST returned HTTP 400 without an unhandled hook error. Restart-safety coverage now proves the active execution index and idempotency reservation survive database reopen. Validation: pnpm typecheck, pnpm build, and pnpm test passed with 62 tests.
+
+### 2026-08-01 16:14 UTC | Audit remediation checkpoint 4
+
+Closed the durable idempotency fallback edge case by using a fresh UUID whenever the client omits Idempotency-Key, preventing request-id collisions after restart. Validation: pnpm typecheck, pnpm build, and pnpm test passed with 62 tests.

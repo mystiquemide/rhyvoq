@@ -330,7 +330,7 @@ export function buildApp(
       : null;
     const header = request.headers["idempotency-key"];
     const providedKey = Array.isArray(header) ? header[0] : header;
-    const requestKey = providedKey ?? request.id;
+    const requestKey = providedKey ?? randomUUID();
     const operationKey = `${route}:${incidentId ?? "none"}:${requestKey}`;
     let storedIncidentId: number | null = null;
     let stateFrom: string | null = null;
