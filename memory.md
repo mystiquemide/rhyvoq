@@ -99,6 +99,10 @@ Task 9 passed. Pure guards now enforce Coston2, the verified Asset Manager targe
 
 Task 10 passed. Node's built-in `node:sqlite` now stores incidents, payment checks, proof requests, and executions. Big protocol values round-trip through text storage as bigint, foreign keys are enabled, incident identity is unique, and one active execution is enforced. Build and 23 tests passed.
 
+### 2026-08-01 | Redemption event ingestion
+
+Task 11 passed. `RedemptionIngestor` maps typed `RedemptionRequested` events into complete `DISCOVERED` incidents and safely handles duplicate logs and repeated scans through the incident identity constraint. Build and 25 tests passed.
+
 ### 2026-08-01 14:12 UTC | FXRP contract verification
 
 Task 6 passed. Official Coston2 FXRP Asset Manager and FTestXRP addresses, deployed bytecode, read functions, and RedemptionRequested plus RedemptionDefault event ABI verified. pnpm build, 10 Vitest tests, and live pnpm verify:fxrp passed.
@@ -118,3 +122,7 @@ Task 9 passed. Pure execution guards cover chain, target, request ID, active sta
 ### 2026-08-01 14:34 UTC | SQLite persistence
 
 Task 10 passed. Node built-in SQLite schema and repositories added for incidents, payment checks, proof requests, and executions. Bigint round-trips, foreign keys, identity uniqueness, and one active execution verified. pnpm build and 23 Vitest tests passed.
+
+### 2026-08-01 14:36 UTC | Redemption event ingestion
+
+Task 11 passed. RedemptionRequested events now create complete DISCOVERED incidents with idempotent duplicate handling. pnpm build, 25 Vitest tests, and live Coston2 reader-to-SQLite ingestion passed with 14 incidents.

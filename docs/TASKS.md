@@ -86,11 +86,11 @@ Depends on: Task 3
 Status: DONE
 Done when: Incidents, payment checks, proof requests, and executions persist and unique constraints work.
 
-Task 11: Build redemption event ingestion  
+Task 11: Build redemption event ingestion
 Owner: Backend  
 Complexity: M  
 Depends on: Tasks 7 and 10  
-Status: TODO  
+Status: DONE
 Critical path  
 Done when: A known `RedemptionRequested` event creates exactly one complete incident record.
 
