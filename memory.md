@@ -211,3 +211,7 @@ Added explicit proof-submit route, dynamic Coston2 Contract Registry resolution 
 ### 2026-08-01 17:33 UTC | Frontend wireframe and receipt event verification
 
 Added docs/FRONTEND-WIREFRAME.md with five screens and operational states. Execution now requires a matching RedemptionDefault event from the verified Coston2 Asset Manager before storing CONFIRMED or exposing final evidence. Validation: pnpm typecheck, pnpm build, and pnpm test passed with 64 tests. Checkpoint commit 803b43b pushed to origin/main.
+
+### 2026-08-01 17:43 UTC | Live Coston2 redemption outcome
+
+Created controlled request 42618878 in transaction 0x1d159f72465cd5ca946643c2355422483277a021fdea533be5370647d965b837. The request used 10 FXRP, selected agent vault 0x55c815260cBE6c45Fe5bFe5FF32E3C7D746f14dC, and opened XRPL window 19550343-19550911. The agent paid 9,950,000 drops at ledger 19550428 with memo 46425052664100020000000000000000000000000000000000000000028A4FFE, so onchain status is SUCCESSFUL. No default transaction was attempted because the protocol correctly rejects a successful request. The operator FXRP balance is now zero; a fresh unpaid redemption requires another 10 FXRP faucet allotment.
