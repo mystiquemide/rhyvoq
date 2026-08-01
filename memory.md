@@ -1,0 +1,60 @@
+# Project Memory
+
+## PROJECT OVERVIEW
+
+Working name: Rhyvoq  
+Product: FXRP redemption failure recovery operator  
+Hackathon: Flare Summer Signal  
+Track: Interoperable Asset Products  
+Target network: Coston2  
+Deadline: August 14, 2026 at 20:59 UTC, based on the supplied hackathon brief  
+Current stage: Phase 1 PRD draft  
+Repository: Not initialized yet  
+
+Rhyvoq monitors FXRP redemption requests, checks the payment window and XRP payment reference, prepares the FDC `ReferencedPaymentNonexistence` proof, and submits the documented `redemptionPaymentDefault` action for an authorized operator.
+
+Official reference: https://dev.flare.network/fassets/developer-guides/fassets-redemption-default
+
+The project name is provisional. Naming research found Rhyvoq provisionally clean across exact web, company, product, GitHub, social, trademark, and common deployment namespace checks. Final naming validation has not been run.
+
+## ACTIVE WORK
+
+- Phase 1: Research and PRD.
+- PRD drafted at `docs/PRD.md`.
+- Waiting for explicit approval before Phase 2.
+- No application code has been written.
+- No contracts have been deployed.
+- No wallet keys or external credentials are configured.
+- No production or public deployment is authorized.
+
+Critical unknowns:
+
+- Exact Coston2 FXRP Asset Manager address and ABI.
+- FDC attestation request and proof retrieval flow.
+- Availability of a controlled failed-redemption fixture.
+- Operator approval versus autonomous execution.
+
+## SESSION LOG
+
+### 2026-08-01
+
+- Selected FXRP redemption recovery as the current Flare hackathon product direction.
+- Completed hackathon gap review and win plan.
+- Verified the official Flare redemption-default workflow in the developer documentation.
+- Confirmed the documented event fields, dual block and timestamp deadlines, XRP payment reference check, FDC non-payment proof, and `redemptionPaymentDefault` action.
+- Created the project directory at `/root/projects/rhyvoq`.
+- Created the Phase 1 PRD at `docs/PRD.md`.
+- Created this memory file.
+- Master Forge is paused at the Phase 1 approval gate.
+
+## CHECKPOINT LOGGING
+
+After each completed milestone, run:
+
+`./scripts/log-milestone.sh "Milestone title" "What changed and how it was verified"`
+
+Then commit and push the updated repository. Each checkpoint must include its validation result. A written change without a test result is not considered complete.
+
+### 2026-08-01 13:57 UTC | Repository checkpoint
+
+Private GitHub repository setup files added. Backend work is intentionally pending architecture and contract verification.

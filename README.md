@@ -1,0 +1,31 @@
+# Rhyvoq
+
+Rhyvoq is an FXRP redemption failure recovery operator for Flare.
+
+It monitors redemption requests, checks the XRP payment window, prepares the FDC non-payment proof, and submits the documented redemption-default action for an authorized operator.
+
+Status: backend foundation not started  
+Network: Coston2  
+Track: Flare Summer Signal, Interoperable Asset Products
+
+## Current phase
+
+Phase 1 and repository setup are complete. Backend implementation starts only after contract and FDC interfaces are verified.
+
+## Documents
+
+- [Product requirements](docs/PRD.md)
+- [Project memory](memory.md)
+
+## Evidence policy
+
+Rhyvoq must never claim a recovery, proof, or transaction without a real receipt, protocol event, or clearly labelled testnet fixture. Testnet behavior and simulated dependencies will be labelled in the product and documentation.
+
+## Local setup
+
+Backend setup instructions will be added after the architecture and task plan are approved. Copy `.env.example` to `.env` and never commit the resulting file.
+
+## License
+
+To be selected before the first public release.
+
