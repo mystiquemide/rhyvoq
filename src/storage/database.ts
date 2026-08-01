@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 export type IncidentStatus =
@@ -29,6 +31,7 @@ export interface CreateIncidentInput {
   underlyingAddress: string;
   paymentReference: string;
   valueUBA: bigint;
+  feeUBA: bigint;
   firstUnderlyingBlock: bigint;
   lastUnderlyingBlock: bigint;
   lastUnderlyingTimestamp: bigint;
@@ -138,6 +141,7 @@ const SCHEMA = `
     underlying_address TEXT NOT NULL,
     payment_reference TEXT NOT NULL,
     value_uba TEXT NOT NULL,
+    fee_uba TEXT NOT NULL DEFAULT '0',
     first_underlying_block TEXT NOT NULL,
     last_underlying_block TEXT NOT NULL,
     last_underlying_timestamp TEXT NOT NULL,
@@ -252,8 +256,12 @@ export class RhyvoqDatabase {
   private readonly database: DatabaseSync;
 
   constructor(filename = ":memory:") {
+    if (filename !== ":memory:" && filename !== "") {
+      mkdirSync(dirname(resolve(filename)), { recursive: true });
+    }
     this.database = new DatabaseSync(filename);
     this.database.exec(SCHEMA);
+    this.ensureIncidentColumns();
     this.ensureProofRequestColumns();
     this.ensureOperationColumns();
   }
@@ -266,9 +274,9 @@ export class RhyvoqDatabase {
     this.database.prepare(`
       INSERT INTO incidents (
         chain_id, asset_manager_address, redemption_request_id, agent_vault, redeemer,
-        underlying_address, payment_reference, value_uba, first_underlying_block,
+        underlying_address, payment_reference, value_uba, fee_uba, first_underlying_block,
         last_underlying_block, last_underlying_timestamp, status, source_tx_hash
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       input.chainId,
       input.assetManagerAddress,
@@ -278,6 +286,7 @@ export class RhyvoqDatabase {
       input.underlyingAddress,
       input.paymentReference,
       input.valueUBA.toString(),
+      input.feeUBA.toString(),
       input.firstUnderlyingBlock.toString(),
       input.lastUnderlyingBlock.toString(),
       input.lastUnderlyingTimestamp.toString(),
@@ -304,6 +313,7 @@ export class RhyvoqDatabase {
       underlyingAddress: text(record.underlying_address),
       paymentReference: text(record.payment_reference),
       valueUBA: bigintText(record.value_uba),
+      feeUBA: bigintText(record.fee_uba),
       firstUnderlyingBlock: bigintText(record.first_underlying_block),
       lastUnderlyingBlock: bigintText(record.last_underlying_block),
       lastUnderlyingTimestamp: bigintText(record.last_underlying_timestamp),
@@ -479,11 +489,6 @@ export class RhyvoqDatabase {
 
   reserveOperation(input: CreateOperationInput): { created: boolean; operation: OperationRecord } {
     try {
-      const stateFrom = input.stateFrom === undefined
-        ? input.incidentId === undefined || input.incidentId === null
-          ? null
-          : this.getIncidentById(input.incidentId).status
-        : input.stateFrom;
       this.database.prepare(`
         INSERT INTO operations (operation_key, operation_id, operation, incident_id, status, state_from)
         VALUES (?, ?, ?, ?, 'IN_PROGRESS', ?)
@@ -492,7 +497,7 @@ export class RhyvoqDatabase {
         input.operationId,
         input.operation,
         input.incidentId ?? null,
-        stateFrom,
+        input.stateFrom ?? null,
       );
       const operation = this.getOperationByKey(input.operationKey);
       if (!operation) {
@@ -623,6 +628,14 @@ export class RhyvoqDatabase {
       if (!names.has(name)) {
         this.database.exec(`ALTER TABLE proof_requests ADD COLUMN ${name} ${type}`);
       }
+    }
+  }
+
+  private ensureIncidentColumns(): void {
+    const columns = this.database.prepare("PRAGMA table_info(incidents)").all();
+    const names = new Set(columns.map((value) => String(row(value).name)));
+    if (!names.has("fee_uba")) {
+      this.database.exec("ALTER TABLE incidents ADD COLUMN fee_uba TEXT NOT NULL DEFAULT '0'");
     }
   }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Address, Hex } from "viem";
 import { buildApp, type StructuredOperationLogEntry } from "../src/app.js";
 import type { AppConfig } from "../src/config.js";
+import { hashXrplAddress } from "../src/domain/xrpl-address.js";
 import { FXRP_ASSET_MANAGER_COSTON2 } from "../src/protocol/fxrp.js";
 import { ExecutionService } from "../src/services/execution.js";
 import { ExecutionLock } from "../src/services/execution-lock.js";
@@ -14,10 +15,13 @@ const config: AppConfig = {
   NETWORK_NAME: "Coston2",
   CHAIN_ID: 114,
   EXECUTION_MODE: "testnet_operator_key",
+  DATABASE_PATH: ":memory:",
+  LOG_OPERATIONS: false,
   OPERATOR_ADDRESS: operator,
 };
 
-const proofPayload = `{"response":{"attestationType":"0x${"11".repeat(32)}","sourceId":"0x${"22".repeat(32)}","votingRound":10,"lowestUsedTimestamp":1700000000,"requestBody":{"minimalBlockNumber":100,"deadlineBlockNumber":200,"deadlineTimestamp":1700000100,"destinationAddressHash":"0x${"33".repeat(32)}","amount":1000000,"standardPaymentReference":"0x${"44".repeat(32)}","checkSourceAddresses":false,"sourceAddressesRoot":"0x${"00".repeat(32)}"},"responseBody":{"minimalBlockTimestamp":1700000010,"firstOverflowBlockNumber":201,"firstOverflowBlockTimestamp":1700000110}},"proof":["0x${"55".repeat(32)}"]}`;
+const fixtureDestinationHash = hashXrplAddress("rFixtureXrpAddress");
+const proofPayload = `{"response":{"attestationType":"0x${"11".repeat(32)}","sourceId":"0x${"22".repeat(32)}","votingRound":10,"lowestUsedTimestamp":1700000000,"requestBody":{"minimalBlockNumber":100,"deadlineBlockNumber":200,"deadlineTimestamp":1700000100,"destinationAddressHash":"${fixtureDestinationHash}","amount":1000000,"standardPaymentReference":"0x${"44".repeat(32)}","checkSourceAddresses":false,"sourceAddressesRoot":"0x${"00".repeat(32)}"},"responseBody":{"minimalBlockTimestamp":1700000010,"firstOverflowBlockNumber":201,"firstOverflowBlockTimestamp":1700000110}},"proof":["0x${"55".repeat(32)}"]}`;
 
 describe("incident API routes", () => {
   it("supports fixture, incident, payment, proof, prepare, and execute flows", async () => {
@@ -42,7 +46,7 @@ describe("incident API routes", () => {
       },
       fdcRequestProvider: {
         async prepareReferencedPaymentNonexistence(requestBody) {
-          expect(requestBody.destinationAddressHash).toBe(`0x${"33".repeat(32)}`);
+          expect(requestBody.destinationAddressHash).toBe(fixtureDestinationHash);
           return {
             status: "VALID" as const,
             attestationType: `0x${"11".repeat(32)}` as Hex,
@@ -100,7 +104,6 @@ describe("incident API routes", () => {
       method: "POST",
       url: `/incidents/${incidentId}/proof-request`,
       payload: {
-        destinationAddressHash: `0x${"33".repeat(32)}`,
         votingRoundId: "10",
       },
     });
@@ -182,6 +185,7 @@ describe("incident API routes", () => {
       underlyingAddress: "rFixtureXrpAddress",
       paymentReference: `0x${"44".repeat(32)}`,
       valueUBA: 1_000_000n,
+      feeUBA: 0n,
       firstUnderlyingBlock: 100n,
       lastUnderlyingBlock: 200n,
       lastUnderlyingTimestamp: 1_700_000_100n,

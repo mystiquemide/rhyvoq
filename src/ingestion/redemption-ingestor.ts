@@ -62,6 +62,7 @@ export class RedemptionIngestor {
         underlyingAddress: event.paymentAddress,
         paymentReference: event.paymentReference,
         valueUBA: event.valueUBA,
+        feeUBA: event.feeUBA,
         firstUnderlyingBlock: event.firstUnderlyingBlock,
         lastUnderlyingBlock: event.lastUnderlyingBlock,
         lastUnderlyingTimestamp: event.lastUnderlyingTimestamp,

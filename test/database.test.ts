@@ -10,6 +10,7 @@ const incidentInput = {
   underlyingAddress: "rExampleXrpAddress",
   paymentReference: `0x${"44".repeat(32)}`,
   valueUBA: 1_000_000n,
+  feeUBA: 0n,
   firstUnderlyingBlock: 100n,
   lastUnderlyingBlock: 200n,
   lastUnderlyingTimestamp: 1_700_000_100n,

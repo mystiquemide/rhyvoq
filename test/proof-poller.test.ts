@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { FdcProofProvider } from "../src/providers/fdc-proof.js";
 import { ProofStatePoller } from "../src/services/proof-poller.js";
 import type { ReferencedPaymentNonexistenceProof } from "../src/protocol/default-transaction.js";
+import { hashXrplAddress } from "../src/domain/xrpl-address.js";
 import { RhyvoqDatabase } from "../src/storage/database.js";
 
 const proof: ReferencedPaymentNonexistenceProof = {
@@ -18,7 +19,7 @@ const proof: ReferencedPaymentNonexistenceProof = {
       minimalBlockNumber: 100n,
       deadlineBlockNumber: 200n,
       deadlineTimestamp: 1_700_000_100n,
-      destinationAddressHash: `0x${"33".repeat(32)}`,
+      destinationAddressHash: hashXrplAddress("rExampleXrpAddress"),
       amount: 1_000_000n,
       standardPaymentReference: `0x${"44".repeat(32)}`,
       checkSourceAddresses: false,
@@ -58,6 +59,7 @@ describe("proof state persistence and polling", () => {
       underlyingAddress: "rExampleXrpAddress",
       paymentReference: `0x${"44".repeat(32)}`,
       valueUBA: 1_000_000n,
+      feeUBA: 0n,
       firstUnderlyingBlock: 100n,
       lastUnderlyingBlock: 200n,
       lastUnderlyingTimestamp: 1_700_000_100n,

@@ -2,6 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import type { Address, Hex } from "viem";
 import { loadConfig, providerConfiguration, type AppConfig } from "./config.js";
+import { redemptionPaymentAmount } from "./domain/redemption-amount.js";
+import { hashXrplAddress } from "./domain/xrpl-address.js";
+import type { RedemptionIngestor } from "./ingestion/redemption-ingestor.js";
+import { classifyRedemptionDeadline } from "./domain/deadlines.js";
 import type { RedemptionRequestState } from "./protocol/asset-manager-reader.js";
 import type { FdcRequestProvider, ReferencedPaymentNonexistenceRequestBody } from "./providers/fdc.js";
 import {
@@ -36,9 +40,11 @@ export interface StructuredOperationLogEntry {
 
 export interface AppDependencies {
   database?: RhyvoqDatabase;
+  closeDatabase?: boolean;
   paymentProvider?: XrplPaymentProvider;
   fdcRequestProvider?: FdcRequestProvider;
   proofPoller?: ProofStatePoller;
+  redemptionIngestor?: RedemptionIngestor;
   assetManagerReader?: AssetManagerStateReader;
   executionService?: Pick<ExecutionService, "prepare" | "execute">;
   executionLock?: ExecutionLock;
@@ -146,11 +152,22 @@ function activeExecutionStatus(status: string | undefined): ExecutionContext["ex
 function paymentInput(incident: IncidentRecord, body: RouteBody): PaymentMatchInput {
   const min = bigintField(body.ledgerIndexMin, "ledgerIndexMin", incident.firstUnderlyingBlock);
   const max = bigintField(body.ledgerIndexMax, "ledgerIndexMax", incident.lastUnderlyingBlock);
+  const expectedAmount = redemptionPaymentAmount(incident.valueUBA, incident.feeUBA);
+  const suppliedAmount = body.expectedAmountDrops === undefined
+    ? expectedAmount
+    : bigintField(body.expectedAmountDrops, "expectedAmountDrops");
+  if (suppliedAmount !== expectedAmount) {
+    throw new Error("expectedAmountDrops does not match the persisted redemption value minus fee");
+  }
+  const destination = stringField(body.destination, "destination", incident.underlyingAddress);
+  if (destination !== incident.underlyingAddress) {
+    throw new Error("destination does not match the persisted redemption incident");
+  }
   return {
-    destination: stringField(body.destination, "destination", incident.underlyingAddress),
+    destination,
     ledgerIndexMin: safeLedgerIndex(min, "ledgerIndexMin"),
     ledgerIndexMax: safeLedgerIndex(max, "ledgerIndexMax"),
-    expectedAmountDrops: bigintField(body.expectedAmountDrops, "expectedAmountDrops", incident.valueUBA),
+    expectedAmountDrops: expectedAmount,
     expectedPaymentReference: bytes32Field(
       body.expectedPaymentReference,
       "expectedPaymentReference",
@@ -160,12 +177,23 @@ function paymentInput(incident: IncidentRecord, body: RouteBody): PaymentMatchIn
 }
 
 function proofRequestBody(incident: IncidentRecord, body: RouteBody): ReferencedPaymentNonexistenceRequestBody {
+  const destinationAddressHash = hashXrplAddress(incident.underlyingAddress);
+  if (body.destinationAddressHash !== undefined) {
+    const suppliedDestinationAddressHash = bytes32Field(body.destinationAddressHash, "destinationAddressHash");
+    if (suppliedDestinationAddressHash.toLowerCase() !== destinationAddressHash.toLowerCase()) {
+      throw new Error("destinationAddressHash does not match the persisted redemption address");
+    }
+  }
+  const amount = redemptionPaymentAmount(incident.valueUBA, incident.feeUBA);
+  if (body.amount !== undefined && bigintField(body.amount, "amount") !== amount) {
+    throw new Error("amount does not match the persisted redemption value minus fee");
+  }
   return {
     minimalBlockNumber: bigintField(body.minimalBlockNumber, "minimalBlockNumber", incident.firstUnderlyingBlock),
     deadlineBlockNumber: bigintField(body.deadlineBlockNumber, "deadlineBlockNumber", incident.lastUnderlyingBlock),
     deadlineTimestamp: bigintField(body.deadlineTimestamp, "deadlineTimestamp", incident.lastUnderlyingTimestamp),
-    destinationAddressHash: bytes32Field(body.destinationAddressHash, "destinationAddressHash"),
-    amount: bigintField(body.amount, "amount", incident.valueUBA),
+    destinationAddressHash,
+    amount,
     standardPaymentReference: bytes32Field(
       body.standardPaymentReference,
       "standardPaymentReference",
@@ -187,12 +215,15 @@ function executionContext(
   }
   const proof = parseReferencedPaymentNonexistencePayload(proofRequest.proofPayload);
   const requestBody = proof.data.requestBody;
+  const expectedAmount = redemptionPaymentAmount(incident.valueUBA, incident.feeUBA);
+  const expectedDestinationAddressHash = hashXrplAddress(incident.underlyingAddress);
   if (
-    requestBody.amount !== incident.valueUBA
+    requestBody.amount !== expectedAmount
     || requestBody.minimalBlockNumber !== incident.firstUnderlyingBlock
     || requestBody.deadlineBlockNumber !== incident.lastUnderlyingBlock
     || requestBody.deadlineTimestamp !== incident.lastUnderlyingTimestamp
     || requestBody.standardPaymentReference.toLowerCase() !== incident.paymentReference.toLowerCase()
+    || requestBody.destinationAddressHash.toLowerCase() !== expectedDestinationAddressHash.toLowerCase()
   ) {
     throw new Error("FDC proof does not match the persisted redemption incident");
   }
@@ -228,6 +259,7 @@ function defaultFixtureBody(body: RouteBody) {
       `0x${"44".repeat(32)}` as Hex,
     ),
     valueUBA: bigintField(body.valueUBA, "valueUBA", 1_000_000n),
+    feeUBA: bigintField(body.feeUBA, "feeUBA", 0n),
     firstUnderlyingBlock: bigintField(body.firstUnderlyingBlock, "firstUnderlyingBlock", 100n),
     lastUnderlyingBlock: bigintField(body.lastUnderlyingBlock, "lastUnderlyingBlock", 200n),
     lastUnderlyingTimestamp: bigintField(body.lastUnderlyingTimestamp, "lastUnderlyingTimestamp", 1_700_000_100n),
@@ -241,8 +273,8 @@ export function buildApp(
   dependencies: AppDependencies = {},
 ): FastifyInstance {
   const app = Fastify({ logger: false });
-  const database = dependencies.database ?? new RhyvoqDatabase();
-  const ownsDatabase = dependencies.database === undefined;
+  const database = dependencies.database ?? new RhyvoqDatabase(config.DATABASE_PATH);
+  const ownsDatabase = dependencies.closeDatabase ?? dependencies.database === undefined;
   const executionLock = dependencies.executionLock ?? new ExecutionLock();
   interface OperationRequestState {
     operationKey: string;
@@ -252,7 +284,7 @@ export function buildApp(
   }
   const operationStates = new WeakMap<object, OperationRequestState>();
   const operationLogger = dependencies.operationLogger ?? ((entry: StructuredOperationLogEntry) => {
-    if (process.env.NODE_ENV === "production") {
+    if (config.LOG_OPERATIONS) {
       console.log(JSON.stringify(entry));
     }
   });
@@ -270,13 +302,25 @@ export function buildApp(
       : null;
     const header = request.headers["idempotency-key"];
     const providedKey = Array.isArray(header) ? header[0] : header;
-    const requestKey = providedKey ?? (route === "/fixtures/redemption" ? hashPayload(request.body) : "default");
+    const requestKey = providedKey ?? request.id;
     const operationKey = `${route}:${incidentId ?? "none"}:${requestKey}`;
+    let storedIncidentId: number | null = null;
+    let stateFrom: string | null = null;
+    if (incidentId !== null) {
+      try {
+        const incident = database.getIncidentById(incidentId);
+        storedIncidentId = incident.id;
+        stateFrom = incident.status;
+      } catch {
+        // Let the route return its normal not-found response without violating the operations FK.
+      }
+    }
     const reservation = database.reserveOperation({
       operationKey,
       operationId: randomUUID(),
       operation: route,
-      incidentId,
+      incidentId: storedIncidentId,
+      stateFrom,
     });
     const state: OperationRequestState = {
       operationKey,
@@ -308,15 +352,17 @@ export function buildApp(
       ? payload
       : Buffer.isBuffer(payload) ? payload.toString("utf8") : JSON.stringify(payload);
     let parsed: Record<string, unknown> = {};
+    let parsedObject = false;
     try {
       const value = JSON.parse(responsePayload ?? "{}");
       if (value && typeof value === "object" && !Array.isArray(value)) {
         parsed = value as Record<string, unknown>;
+        parsedObject = true;
       }
     } catch {
       parsed = {};
     }
-    if (parsed.operationId === undefined) {
+    if (parsedObject && parsed.operationId === undefined) {
       parsed.operationId = state.operationId;
       responsePayload = JSON.stringify(parsed);
     }
@@ -353,7 +399,7 @@ export function buildApp(
       txHash: completed.txHash,
       statusCode: completed.responseStatus,
     });
-    return responsePayload === payload ? payload : responsePayload;
+    return parsedObject && responsePayload !== payload ? responsePayload : payload;
   });
 
   app.addHook("onClose", async () => {
@@ -378,6 +424,42 @@ export function buildApp(
     incidents: database.listIncidents(),
     count: database.listIncidents().length,
   }));
+
+  app.post<{ Body: unknown }>("/ingest", async (request, reply) => {
+    const id = operationStates.get(request)?.operationId ?? operationId();
+    try {
+      if (!dependencies.redemptionIngestor) {
+        return sendError(reply, 503, "INGESTION_UNAVAILABLE", "Coston2 RPC and the Asset Manager reader are required");
+      }
+      const body = objectBody(request.body);
+      const fromBlock = bigintField(body.fromBlock, "fromBlock");
+      const toBlock = bigintField(body.toBlock, "toBlock");
+      const currentUnderlyingBlock = bigintField(body.currentUnderlyingBlock, "currentUnderlyingBlock", toBlock);
+      const currentUnderlyingTimestamp = bigintField(body.currentUnderlyingTimestamp, "currentUnderlyingTimestamp");
+      const result = await dependencies.redemptionIngestor.ingest(fromBlock, toBlock);
+      const classifiedIncidents = result.incidents.map((incident) => {
+        if (!(["DISCOVERED", "PAYMENT_WINDOW_OPEN", "ELIGIBLE_FOR_PROOF"] as string[]).includes(incident.status)) {
+          return incident;
+        }
+        const deadline = classifyRedemptionDeadline({
+          firstUnderlyingBlock: incident.firstUnderlyingBlock,
+          lastUnderlyingBlock: incident.lastUnderlyingBlock,
+          lastUnderlyingTimestamp: incident.lastUnderlyingTimestamp,
+          currentUnderlyingBlock,
+          currentUnderlyingTimestamp,
+        });
+        return database.updateIncidentStatus(incident.id, deadline.status);
+      });
+      return serialize({
+        operationId: id,
+        created: result.created,
+        skipped: result.skipped,
+        incidents: classifiedIncidents,
+      });
+    } catch (error) {
+      return sendError(reply, 400, "INGESTION_FAILED", error);
+    }
+  });
 
   app.get<{ Params: { id: string } }>("/incidents/:id", async (request, reply) => {
     try {
@@ -412,7 +494,7 @@ export function buildApp(
           evidence: incident.sourceTxHash ? "source_transaction_recorded" : "source_transaction_missing",
         },
       ];
-      const confirmedExecution = executions.find((execution) => execution.txHash !== null);
+      const confirmedExecution = executions.find((execution) => execution.status === "CONFIRMED" && execution.txHash !== null);
       if (confirmedExecution?.txHash) {
         events.push({
           name: "RedemptionDefault",

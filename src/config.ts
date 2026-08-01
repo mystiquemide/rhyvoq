@@ -6,6 +6,8 @@ const environmentSchema = z.object({
   NETWORK_NAME: z.string().default("Coston2"),
   CHAIN_ID: z.coerce.number().int().positive().default(114),
   EXECUTION_MODE: z.enum(["manual", "testnet_operator_key"]).default("manual"),
+  DATABASE_PATH: z.string().min(1).default("./data/rhyvoq.db"),
+  LOG_OPERATIONS: z.enum(["true", "false"]).transform((value) => value === "true").default(true),
   COSTON2_RPC_URL: z.string().url().optional(),
   XRPL_RPC_URL: z.string().url().optional(),
   XRPL_WSS_URL: z.string().url().optional(),
@@ -27,6 +29,14 @@ const environmentSchema = z.object({
       code: "custom",
       path: ["CHAIN_ID"],
       message: "must be 114 for Coston2",
+    });
+  }
+
+  if (Boolean(values.FDC_API_URL) !== Boolean(values.FDC_API_KEY)) {
+    context.addIssue({
+      code: "custom",
+      path: [values.FDC_API_URL ? "FDC_API_KEY" : "FDC_API_URL"],
+      message: "FDC_API_URL and FDC_API_KEY must be configured together",
     });
   }
 

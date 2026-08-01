@@ -207,6 +207,9 @@ export class XrplJsonRpcPaymentProvider implements XrplPaymentProvider {
     if (!result) {
       throw new Error("XRPL RPC response has no result");
     }
+    if (result.status === "error" || result.error !== undefined) {
+      throw new Error(`XRPL RPC error: ${String(result.error ?? result.error_message ?? "unknown error")}`);
+    }
     return result;
   }
 }

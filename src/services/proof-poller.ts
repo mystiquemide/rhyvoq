@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Hex } from "viem";
+import { redemptionPaymentAmount } from "../domain/redemption-amount.js";
+import { hashXrplAddress } from "../domain/xrpl-address.js";
 import {
   RhyvoqDatabase,
   type ProofRequestRecord,
@@ -33,6 +35,22 @@ export class ProofStatePoller {
       return this.database.updateProofRequest(proofRequestId, { status: "PENDING" });
     }
     if (result.status === "FAILED") {
+      return this.database.updateProofRequest(proofRequestId, { status: "FAILED" });
+    }
+
+    const incident = this.database.getIncidentById(request.incidentId);
+    const requestBody = result.proof.data.requestBody;
+    const expectedAmount = redemptionPaymentAmount(incident.valueUBA, incident.feeUBA);
+    const expectedDestinationAddressHash = hashXrplAddress(incident.underlyingAddress);
+    const valid = requestBody.minimalBlockNumber === incident.firstUnderlyingBlock
+      && requestBody.deadlineBlockNumber === incident.lastUnderlyingBlock
+      && requestBody.deadlineTimestamp === incident.lastUnderlyingTimestamp
+      && requestBody.amount === expectedAmount
+      && requestBody.destinationAddressHash.toLowerCase() === expectedDestinationAddressHash.toLowerCase()
+      && requestBody.standardPaymentReference.toLowerCase() === incident.paymentReference.toLowerCase()
+      && !requestBody.checkSourceAddresses
+      && requestBody.sourceAddressesRoot.toLowerCase() === `0x${"00".repeat(32)}`;
+    if (!valid) {
       return this.database.updateProofRequest(proofRequestId, { status: "FAILED" });
     }
 

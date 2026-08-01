@@ -8,6 +8,8 @@ const testConfig: AppConfig = {
   NETWORK_NAME: "Coston2",
   CHAIN_ID: 114,
   EXECUTION_MODE: "manual",
+  DATABASE_PATH: ":memory:",
+  LOG_OPERATIONS: false,
 };
 
 describe("GET /health", () => {
@@ -64,6 +66,7 @@ describe("environment validation", () => {
   it("strips secrets from the runtime configuration", () => {
     const config = loadConfig({
       EXECUTION_MODE: "manual",
+      FDC_API_URL: "https://fdc.example.test",
       FDC_API_KEY: "fdc-secret",
       OPERATOR_PRIVATE_KEY: `0x${"1".repeat(64)}`,
     });
