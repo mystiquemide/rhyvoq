@@ -162,10 +162,7 @@ export default async function LandingPage() {
       <footer className="border-t" style={{ borderColor: "var(--hairline)" }}>
         <div className="mx-auto max-w-[1200px] px-6 py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <span className="mono text-[12px]" style={{ color: "var(--muted-2)" }}>Rhyvoq · Coston2 testnet · evidence-first</span>
-          <span className="text-[12px]" style={{ color: "var(--muted-2)" }}>
-            Hero image by Alexandre Debiève on{" "}
-            <a href="https://unsplash.com" target="_blank" rel="noreferrer" className="underline" style={{ color: "var(--muted)" }}>Unsplash</a>
-          </span>
+          <span className="mono text-[12px]" style={{ color: "var(--muted-2)" }}>FXRP redemption failure recovery</span>
         </div>
       </footer>
     </div>
