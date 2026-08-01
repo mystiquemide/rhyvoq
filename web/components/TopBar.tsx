@@ -1,12 +1,14 @@
 import Link from "next/link";
+import { Logo } from "./Logo";
 
 export function TopBar() {
   return (
     <header className="border-b hairline sticky top-0 z-20" style={{ background: "rgba(10,10,11,0.86)", backdropFilter: "blur(8px)", borderColor: "var(--hairline)" }}>
       <div className="mx-auto max-w-[1200px] px-6 h-14 flex items-center justify-between">
         <div className="flex items-center gap-7">
-          <Link href="/" className="text-[15px] tracking-[0.22em]" style={{ color: "var(--text)" }}>
-            RHYVOQ
+          <Link href="/" className="flex items-center gap-2.5" style={{ color: "var(--text)" }}>
+            <Logo size={24} />
+            <span className="text-[15px] tracking-[0.22em]">RHYVOQ</span>
           </Link>
           <nav className="hidden md:flex items-center gap-6 text-[13px]" style={{ color: "var(--muted)" }}>
             <Link href="/incidents" className="hover:text-[var(--text)] transition-colors">Incidents</Link>
