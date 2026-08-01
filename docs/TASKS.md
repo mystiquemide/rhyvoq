@@ -109,11 +109,11 @@ Depends on: Task 3
 Status: DONE
 Done when: A provider can query destination transactions over the required underlying block range.
 
-Task 14: Implement payment reference matcher  
+Task 14: Implement payment reference matcher
 Owner: Backend  
 Complexity: M  
 Depends on: Tasks 12 and 13  
-Status: TODO  
+Status: DONE
 Critical path  
 Done when: Positive, wrong-destination, wrong-amount, wrong-reference, and no-payment fixtures classify correctly.
 

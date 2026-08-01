@@ -111,6 +111,10 @@ Task 12 passed. The pure classifier keeps requests open at equality or when only
 
 Task 13 passed. The JSON-RPC `account_tx` provider queries destination accounts over a ledger range, follows pagination markers, filters incoming Payment transactions, preserves result and memo data, and stores XRP amounts as bigint drops. Build and 32 tests passed.
 
+### 2026-08-01 | XRPL payment matching
+
+Task 14 passed. The matcher now verifies destination, ledger range, validated `tesSUCCESS`, delivered XRP amount, and one exact 32-byte memo reference, with explicit failure statuses and a no-payment result. Build and 38 tests passed.
+
 ### 2026-08-01 14:12 UTC | FXRP contract verification
 
 Task 6 passed. Official Coston2 FXRP Asset Manager and FTestXRP addresses, deployed bytecode, read functions, and RedemptionRequested plus RedemptionDefault event ABI verified. pnpm build, 10 Vitest tests, and live pnpm verify:fxrp passed.
@@ -142,3 +146,7 @@ Task 12 passed. Deterministic deadline classifier enforces strict passage of bot
 ### 2026-08-01 14:47 UTC | XRPL payment provider
 
 Task 13 passed. JSON-RPC account_tx provider added with ledger-range filtering, pagination, incoming Payment extraction, validated/result handling, direct XRP drops parsing, and memo preservation. pnpm build, 32 Vitest tests, and live XRPL smoke test passed.
+
+### 2026-08-01 14:49 UTC | XRPL payment matching
+
+Task 14 passed. Payment matcher verifies destination, ledger range, validation, tesSUCCESS, delivered XRP amount, and exact 32-byte memo reference. pnpm build, 38 Vitest tests, and live provider-to-matcher verification passed.
