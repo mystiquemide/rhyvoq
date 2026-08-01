@@ -203,3 +203,7 @@ Generated a fresh local Coston2 operator wallet. The private key is stored only 
 ### 2026-08-01 16:27 UTC | Coston2 operator funding
 
 The generated operator address was funded from the Coston2 faucet. Read-only RPC verification returned a balance of 100 C2FLR at the latest block. The private key remains only in the ignored local .env.
+
+### 2026-08-01 16:41 UTC | Live FDC submission and proof polling
+
+Added explicit proof-submit route, dynamic Coston2 Contract Registry resolution for FDC Hub, fee configuration, and Relay, durable submission receipt metadata, split FDC verifier and DA URLs, and transient DA 400 handling. Validation: pnpm typecheck, pnpm build, and pnpm test passed with 63 tests. Live Coston2 request 0x649ff5a88d2882b0144045c406ec651b21dd9c64cec3ac2620a79b3329040e3f reached proof-confirmed round 1413024. Fresh request 0xc4e0031811dad418a8d2234d800040c9a499837da616ce60d45eccac111ef5ea persisted block timestamp 1785602470 across restart. No redemption-default transaction was broadcast.

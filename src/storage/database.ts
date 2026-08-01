@@ -70,6 +70,9 @@ export interface CreateProofRequestInput {
   requestId?: string | null;
   votingRoundId?: bigint | null;
   requestBytes?: string | null;
+  submissionTxHash?: string | null;
+  submittedAt?: string | null;
+  submissionBlockTimestamp?: bigint | null;
   status: ProofRequestStatus;
   proofPayloadHash?: string | null;
   proofPayload?: string | null;
@@ -80,6 +83,9 @@ export interface ProofRequestRecord extends CreateProofRequestInput {
   requestId: string | null;
   votingRoundId: bigint | null;
   requestBytes: string | null;
+  submissionTxHash: string | null;
+  submittedAt: string | null;
+  submissionBlockTimestamp: bigint | null;
   proofPayloadHash: string | null;
   proofPayload: string | null;
   createdAt: string;
@@ -171,6 +177,9 @@ const SCHEMA = `
     request_id TEXT,
     voting_round_id TEXT,
     request_bytes TEXT,
+    submission_tx_hash TEXT,
+    submitted_at TEXT,
+    submission_block_timestamp TEXT,
     status TEXT NOT NULL,
     proof_payload_hash TEXT,
     proof_payload TEXT,
@@ -374,8 +383,9 @@ export class RhyvoqDatabase {
     const result = this.database.prepare(`
       INSERT INTO proof_requests (
         incident_id, attestation_type, request_payload_hash, request_id, voting_round_id,
-        request_bytes, status, proof_payload_hash, proof_payload
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        request_bytes, submission_tx_hash, submitted_at, submission_block_timestamp,
+        status, proof_payload_hash, proof_payload
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       RETURNING *
     `).get(
       input.incidentId,
@@ -384,6 +394,11 @@ export class RhyvoqDatabase {
       input.requestId ?? null,
       input.votingRoundId === undefined || input.votingRoundId === null ? null : input.votingRoundId.toString(),
       input.requestBytes ?? null,
+      input.submissionTxHash ?? null,
+      input.submittedAt ?? null,
+      input.submissionBlockTimestamp === undefined || input.submissionBlockTimestamp === null
+        ? null
+        : input.submissionBlockTimestamp.toString(),
       input.status,
       input.proofPayloadHash ?? null,
       input.proofPayload ?? null,
@@ -401,26 +416,36 @@ export class RhyvoqDatabase {
 
   updateProofRequest(
     id: number,
-    patch: Partial<Pick<ProofRequestRecord, "requestId" | "votingRoundId" | "requestBytes" | "status" | "proofPayloadHash" | "proofPayload">>,
+    patch: Partial<Pick<ProofRequestRecord, "requestId" | "votingRoundId" | "requestBytes" | "submissionTxHash" | "submittedAt" | "submissionBlockTimestamp" | "status" | "proofPayloadHash" | "proofPayload">>,
   ): ProofRequestRecord {
     const current = this.getProofRequestById(id);
     const next = {
       requestId: patch.requestId === undefined ? current.requestId : patch.requestId,
       votingRoundId: patch.votingRoundId === undefined ? current.votingRoundId : patch.votingRoundId,
       requestBytes: patch.requestBytes === undefined ? current.requestBytes : patch.requestBytes,
+      submissionTxHash: patch.submissionTxHash === undefined ? current.submissionTxHash : patch.submissionTxHash,
+      submittedAt: patch.submittedAt === undefined ? current.submittedAt : patch.submittedAt,
+      submissionBlockTimestamp: patch.submissionBlockTimestamp === undefined
+        ? current.submissionBlockTimestamp
+        : patch.submissionBlockTimestamp,
       status: patch.status === undefined ? current.status : patch.status,
       proofPayloadHash: patch.proofPayloadHash === undefined ? current.proofPayloadHash : patch.proofPayloadHash,
       proofPayload: patch.proofPayload === undefined ? current.proofPayload : patch.proofPayload,
     };
     this.database.prepare(`
       UPDATE proof_requests
-      SET request_id = ?, voting_round_id = ?, request_bytes = ?, status = ?,
-          proof_payload_hash = ?, proof_payload = ?, updated_at = CURRENT_TIMESTAMP
+      SET request_id = ?, voting_round_id = ?, request_bytes = ?, submission_tx_hash = ?,
+          submitted_at = ?, submission_block_timestamp = ?, status = ?,
+          proof_payload_hash = ?, proof_payload = ?,
+          updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).run(
       next.requestId,
       next.votingRoundId === null ? null : next.votingRoundId.toString(),
       next.requestBytes,
+      next.submissionTxHash,
+      next.submittedAt,
+      next.submissionBlockTimestamp === null ? null : next.submissionBlockTimestamp.toString(),
       next.status,
       next.proofPayloadHash,
       next.proofPayload,
@@ -608,6 +633,11 @@ export class RhyvoqDatabase {
       requestId: nullableText(record.request_id),
       votingRoundId: record.voting_round_id === null ? null : bigintText(record.voting_round_id),
       requestBytes: nullableText(record.request_bytes),
+      submissionTxHash: nullableText(record.submission_tx_hash),
+      submittedAt: nullableText(record.submitted_at),
+      submissionBlockTimestamp: record.submission_block_timestamp === null
+        ? null
+        : bigintText(record.submission_block_timestamp),
       status: text(record.status) as ProofRequestStatus,
       proofPayloadHash: nullableText(record.proof_payload_hash),
       proofPayload: nullableText(record.proof_payload),
@@ -622,6 +652,9 @@ export class RhyvoqDatabase {
     const migrations: Array<[string, string]> = [
       ["voting_round_id", "TEXT"],
       ["request_bytes", "TEXT"],
+      ["submission_tx_hash", "TEXT"],
+      ["submitted_at", "TEXT"],
+      ["submission_block_timestamp", "TEXT"],
       ["proof_payload", "TEXT"],
     ];
     for (const [name, type] of migrations) {

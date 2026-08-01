@@ -24,7 +24,7 @@ The execution service accepts a verified request state and FDC proof, rebuilds t
 - Incident persistence.
 - Deadline classification.
 - XRP payment lookup and memo matching.
-- FDC attestation request creation and polling.
+- FDC attestation request creation, submission, and polling.
 - Operator authorization and execution locks.
 - Transaction submission when testnet execution mode is enabled.
 - Honest status reconciliation.
@@ -140,6 +140,11 @@ Unique constraint: `chain_id + asset_manager_address + redemption_request_id`.
 - `attestation_type`
 - `request_payload_hash`
 - `request_id`
+- `voting_round_id`
+- `request_bytes`
+- `submission_tx_hash`
+- `submitted_at`
+- `submission_block_timestamp`
 - `status`
 - `proof_payload_hash`
 - `created_at`
@@ -214,6 +219,10 @@ Checks the XRPL payment conditions and stores the result.
 ### `POST /incidents/:id/proof-request`
 
 Validates eligibility and creates the FDC request.
+
+### `POST /incidents/:id/proof-submit`
+
+Submits a prepared FDC request through the Coston2 FDC Hub, records the receipt and voting round, and does not submit a redemption default.
 
 ### `GET /incidents/:id/proof`
 

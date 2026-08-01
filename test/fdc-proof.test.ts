@@ -35,6 +35,16 @@ describe("FDC proof polling provider", () => {
       .resolves.toMatchObject({ status: "PENDING" });
   });
 
+  it("keeps a recent request pending when the DA layer has not indexed it", async () => {
+    const provider = new FlareFdcDataAvailabilityProvider(
+      "https://da.example",
+      "test-key",
+      async () => response('{"error":"attestation request not found"}', 400),
+    );
+    await expect(provider.pollReferencedPaymentNonexistence({ votingRoundId: 10n, requestBytes: "0x1234" }))
+      .resolves.toMatchObject({ status: "PENDING" });
+  });
+
   it("returns failed for malformed or server-error responses", async () => {
     const malformed = new FlareFdcDataAvailabilityProvider("https://da.example", "test-key", async () => response("not-json"));
     await expect(malformed.pollReferencedPaymentNonexistence({ votingRoundId: 10n, requestBytes: "0x1234" }))

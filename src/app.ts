@@ -11,6 +11,7 @@ import type { FdcRequestProvider, ReferencedPaymentNonexistenceRequestBody } fro
 import {
   parseReferencedPaymentNonexistencePayload,
 } from "./providers/fdc-proof.js";
+import type { FdcSubmissionProvider } from "./providers/fdc-submit.js";
 import { findMatchingXrplPayment, type PaymentMatchInput } from "./providers/xrpl-matcher.js";
 import type { XrplPaymentProvider } from "./providers/xrpl.js";
 import { ExecutionService, type ExecutionContext } from "./services/execution.js";
@@ -43,6 +44,7 @@ export interface AppDependencies {
   closeDatabase?: boolean;
   paymentProvider?: XrplPaymentProvider;
   fdcRequestProvider?: FdcRequestProvider;
+  fdcSubmissionProvider?: FdcSubmissionProvider;
   proofPoller?: ProofStatePoller;
   redemptionIngestor?: RedemptionIngestor;
   assetManagerReader?: AssetManagerStateReader;
@@ -397,7 +399,10 @@ export function buildApp(
     const result = parsed.error ? String(parsed.error) : reply.statusCode >= 400 ? "HTTP_ERROR" : "OK";
     const nestedResult = readField(parsed, "result");
     const nestedExecution = readField(parsed, "execution");
-    const txHashValue = readField(nestedResult, "txHash") ?? readField(nestedExecution, "txHash");
+    const nestedSubmission = readField(parsed, "submission");
+    const txHashValue = readField(nestedResult, "txHash")
+      ?? readField(nestedExecution, "txHash")
+      ?? readField(nestedSubmission, "txHash");
     const txHash = typeof txHashValue === "string" ? txHashValue : null;
     const stateValue = readField(readField(parsed, "incident"), "status");
     const stateTo = stateValue === undefined || stateValue === null ? null : String(stateValue);
@@ -603,6 +608,58 @@ export function buildApp(
       return reply.code(201).send(serialize({ operationId: id, proofRequest, incident: nextIncident }));
     } catch (error) {
       return sendError(reply, 400, "PROOF_REQUEST_REJECTED", error);
+    }
+  });
+
+  app.post<{ Params: { id: string }; Body: unknown }>("/incidents/:id/proof-submit", async (request, reply) => {
+    const id = operationStates.get(request)?.operationId ?? operationId();
+    try {
+      const incident = database.getIncidentById(incidentId(request.params));
+      if (!dependencies.fdcSubmissionProvider) {
+        return sendError(reply, 503, "FDC_SUBMISSION_UNAVAILABLE", "Coston2 FDC submission is not configured");
+      }
+      const body = objectBody(request.body);
+      const proofRequestId = Number(body.proofRequestId);
+      if (!Number.isSafeInteger(proofRequestId) || proofRequestId < 1) {
+        throw new Error("proofRequestId must be a positive integer");
+      }
+      const proofRequest = database.getProofRequestById(proofRequestId);
+      if (proofRequest.incidentId !== incident.id) {
+        throw new Error("Proof request does not belong to the incident");
+      }
+      if (proofRequest.submissionTxHash) {
+        return serialize({
+          operationId: id,
+          submission: {
+            status: "SUBMITTED",
+            txHash: proofRequest.submissionTxHash,
+            blockTimestamp: proofRequest.submissionBlockTimestamp,
+            votingRoundId: proofRequest.votingRoundId,
+          },
+          proofRequest,
+          incident,
+          replayed: true,
+        });
+      }
+      if (!proofRequest.requestBytes) {
+        throw new Error("Proof request has no ABI-encoded request bytes");
+      }
+      const submission = await dependencies.fdcSubmissionProvider.submit(proofRequest.requestBytes as Hex);
+      const updatedProofRequest = database.updateProofRequest(proofRequest.id, {
+        votingRoundId: submission.votingRoundId,
+        submissionTxHash: submission.txHash,
+        submittedAt: new Date().toISOString(),
+        submissionBlockTimestamp: submission.blockTimestamp,
+      });
+      const nextIncident = database.updateIncidentStatus(incident.id, "PROOF_REQUESTED");
+      return serialize({
+        operationId: id,
+        submission,
+        proofRequest: updatedProofRequest,
+        incident: nextIncident,
+      });
+    } catch (error) {
+      return sendError(reply, 400, "FDC_SUBMISSION_FAILED", error);
     }
   });
 

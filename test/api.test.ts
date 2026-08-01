@@ -30,6 +30,7 @@ describe("incident API routes", () => {
     const database = new RhyvoqDatabase();
     const logs: StructuredOperationLogEntry[] = [];
     let sent = 0;
+    let fdcSubmissions = 0;
     const app = buildApp(config, {
       database,
       paymentProvider: {
@@ -55,6 +56,23 @@ describe("incident API routes", () => {
             sourceId: `0x${"22".repeat(32)}` as Hex,
             requestBody,
             abiEncodedRequest: "0x1234" as Hex,
+          };
+        },
+      },
+      fdcSubmissionProvider: {
+        async submit(requestBytes) {
+          fdcSubmissions += 1;
+          expect(requestBytes).toBe("0x1234");
+          return {
+            status: "SUBMITTED" as const,
+            txHash: `0x${"cc".repeat(32)}` as Hex,
+            blockNumber: 700n,
+            blockTimestamp: 1_800_000_000n,
+            votingRoundId: 20n,
+            requestFee: 1_000_000_000_000_000n,
+            fdcHubAddress: operator,
+            feeConfigurationAddress: operator,
+            relayAddress: operator,
           };
         },
       },
@@ -111,6 +129,26 @@ describe("incident API routes", () => {
     });
     expect(proofRequest.statusCode).toBe(201);
     const proofRequestId = proofRequest.json().proofRequest.id as number;
+    const submitted = await app.inject({
+      method: "POST",
+      url: `/incidents/${incidentId}/proof-submit`,
+      payload: { proofRequestId },
+    });
+    expect(submitted.statusCode).toBe(200);
+    expect(submitted.json().submission.status).toBe("SUBMITTED");
+    expect(submitted.json().submission.txHash).toBe(`0x${"cc".repeat(32)}`);
+    expect(submitted.json().proofRequest.votingRoundId).toBe("20");
+    expect(submitted.json().proofRequest.submissionTxHash).toBe(`0x${"cc".repeat(32)}`);
+    expect(submitted.json().proofRequest.submissionBlockTimestamp).toBe("1800000000");
+    expect(fdcSubmissions).toBe(1);
+    const submittedReplay = await app.inject({
+      method: "POST",
+      url: `/incidents/${incidentId}/proof-submit`,
+      payload: { proofRequestId },
+    });
+    expect(submittedReplay.statusCode).toBe(200);
+    expect(submittedReplay.json().replayed).toBe(true);
+    expect(fdcSubmissions).toBe(1);
     database.updateProofRequest(proofRequestId, {
       status: "CONFIRMED",
       proofPayload,
@@ -171,6 +209,8 @@ describe("incident API routes", () => {
     expect((await app.inject({ method: "POST", url: `/incidents/${id}/payment-check`, payload: {} })).statusCode)
       .toBe(503);
     expect((await app.inject({ method: "POST", url: `/incidents/${id}/proof-request`, payload: {} })).statusCode)
+      .toBe(503);
+    expect((await app.inject({ method: "POST", url: `/incidents/${id}/proof-submit`, payload: {} })).statusCode)
       .toBe(503);
     expect((await app.inject({ method: "POST", url: "/incidents/999/payment-check", payload: {} })).statusCode)
       .toBe(400);

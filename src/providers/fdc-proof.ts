@@ -144,7 +144,13 @@ export class FlareFdcDataAvailabilityProvider implements FdcProofProvider {
       return { status: "PENDING", reason: "DA layer has not finalized the proof" };
     }
     if (!response.ok) {
-      if (response.status === 404 || response.status === 409 || response.status === 425 || response.status === 429) {
+      if (
+        response.status === 404
+        || response.status === 409
+        || response.status === 425
+        || response.status === 429
+        || (response.status === 400 && /attestation request not found|not finalized|not available/i.test(rawPayload))
+      ) {
         return { status: "PENDING", reason: `DA layer returned HTTP ${response.status}` };
       }
       return { status: "FAILED", errorCode: `HTTP_${response.status}`, reason: rawPayload.slice(0, 200) };

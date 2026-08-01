@@ -21,6 +21,7 @@ describe("runtime composition", () => {
       COSTON2_RPC_URL: "https://coston2.example.test/rpc",
       XRPL_RPC_URL: "https://xrpl.example.test",
       FDC_API_URL: "https://fdc.example.test",
+      FDC_DA_URL: "https://fdc-da.example.test",
     };
 
     const dependencies = buildDependencies(config, { FDC_API_KEY: "fdc-test-key" });

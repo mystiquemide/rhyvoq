@@ -12,6 +12,7 @@ const environmentSchema = z.object({
   XRPL_RPC_URL: z.string().url().optional(),
   XRPL_WSS_URL: z.string().url().optional(),
   FDC_API_URL: z.string().url().optional(),
+  FDC_DA_URL: z.string().url().optional(),
   FDC_API_KEY: z.string().min(1).optional(),
   OPERATOR_ADDRESS: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional(),
   OPERATOR_PRIVATE_KEY: z.string().regex(/^0x[a-fA-F0-9]{64}$/).optional(),
@@ -32,11 +33,12 @@ const environmentSchema = z.object({
     });
   }
 
-  if (Boolean(values.FDC_API_URL) !== Boolean(values.FDC_API_KEY)) {
+  const fdcEndpointConfigured = Boolean(values.FDC_API_URL || values.FDC_DA_URL);
+  if (fdcEndpointConfigured !== Boolean(values.FDC_API_KEY)) {
     context.addIssue({
       code: "custom",
-      path: [values.FDC_API_URL ? "FDC_API_KEY" : "FDC_API_URL"],
-      message: "FDC_API_URL and FDC_API_KEY must be configured together",
+      path: [fdcEndpointConfigured ? "FDC_API_KEY" : "FDC_API_URL"],
+      message: "FDC_API_URL or FDC_DA_URL and FDC_API_KEY must be configured together",
     });
   }
 
@@ -85,6 +87,6 @@ export function providerConfiguration(config: AppConfig) {
   return {
     flareRpcConfigured: Boolean(config.COSTON2_RPC_URL),
     xrplRpcConfigured: Boolean(config.XRPL_RPC_URL || config.XRPL_WSS_URL),
-    fdcConfigured: Boolean(config.FDC_API_URL),
+    fdcConfigured: Boolean(config.FDC_API_URL || config.FDC_DA_URL),
   };
 }

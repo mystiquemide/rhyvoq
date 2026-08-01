@@ -54,7 +54,7 @@ For a configured Coston2 node, ingest real `RedemptionRequested` events and clas
 
 `curl -X POST http://127.0.0.1:3000/ingest -H 'content-type: application/json' -H 'idempotency-key: ingest-1' -d '{"fromBlock":"1000","toBlock":"1030","currentUnderlyingBlock":"1030","currentUnderlyingTimestamp":"1700000200"}'`
 
-The payment, FDC proof, prepare, and execute routes require their corresponding provider settings. Manual mode prepares calldata but never broadcasts a transaction. Testnet operator mode also requires an allowlisted operator key.
+The payment, FDC proof, prepare, and execute routes require their corresponding provider settings. `POST /incidents/:id/proof-submit` broadcasts only the FDC attestation request and records its receipt. Manual mode never broadcasts a redemption-default transaction. Testnet operator mode also requires an allowlisted operator key. Configure `FDC_API_URL` for the verifier and `FDC_DA_URL` for the Coston2 DA Layer.
 
 ## Verified toolchain
 
