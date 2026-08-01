@@ -119,5 +119,18 @@ describe("XRPL account_tx payment provider", () => {
       ledgerIndexMin: 1,
       ledgerIndexMax: 10,
     })).rejects.toThrow("invalidParams");
+
+    const nestedError = new XrplJsonRpcPaymentProvider("https://xrpl.example/rpc", async () => response({
+      result: {
+        status: "error",
+        error: "actNotFound",
+        error_message: "Account not found",
+      },
+    }));
+    await expect(nestedError.listPayments({
+      destination: "rDestination",
+      ledgerIndexMin: 1,
+      ledgerIndexMax: 10,
+    })).rejects.toThrow("actNotFound");
   });
 });

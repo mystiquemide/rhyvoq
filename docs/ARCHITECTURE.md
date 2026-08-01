@@ -11,7 +11,7 @@ Rhyvoq is a backend-led incident workflow around the existing Flare FAssets Asse
 
 The backend owns monitoring, state reconciliation, XRP payment verification, FDC request preparation, operator authorization, and evidence generation. The existing Flare protocol owns proof validation, collateral compensation, and the final `RedemptionDefault` state.
 
-The first implementation uses TypeScript on Node.js with Fastify, `viem`, `xrpl`, Zod, and SQLite for local persistence. The exact package versions and provider APIs must be verified during setup.
+The implementation uses TypeScript on Node.js with Fastify, `viem`, Zod, and SQLite for local persistence. The server composition root builds the configured Coston2, XRPL, FDC, ingestion, proof, and execution adapters. The database defaults to a durable file path, while tests may pass `:memory:` explicitly.
 
 The execution service accepts a verified request state and FDC proof, rebuilds the exact `redemptionPaymentDefault` calldata, and runs the invariant checks again immediately before signing. Manual mode returns the transaction request only. Testnet operator-key mode requires a Coston2 chain ID, a configured operator address, and a signing wallet whose derived address matches that allowlist.
 
@@ -111,6 +111,7 @@ The backend may retry provider work, but it must not skip protocol state checks.
 - `underlying_address`
 - `payment_reference`
 - `value_uba`
+- `fee_uba`
 - `first_underlying_block`
 - `last_underlying_block`
 - `last_underlying_timestamp`
@@ -198,6 +199,10 @@ Returns service health, configured chain ID, provider reachability, and executio
 
 Returns paginated incident summaries with status and deadlines.
 
+### `POST /ingest`
+
+Reads `RedemptionRequested` events from the configured Coston2 Asset Manager reader and stores them idempotently. The request also supplies the current underlying block and timestamp so the deadline classifier can advance newly ingested incidents.
+
 ### `GET /incidents/:id`
 
 Returns the full incident evidence record, including payment, proof, execution, and explorer links.
@@ -232,7 +237,7 @@ Development and testnet-only endpoint for loading a labelled fixture. Disabled i
 
 All mutation endpoints return an operation ID and current state. They are idempotent by incident and operation key.
 
-The current backend exposes these routes through Fastify and keeps provider clients injectable for curl and fixture tests. A fixture is explicitly marked in its response, and execution remains unavailable unless the Asset Manager reader and execution service are supplied.
+The current backend exposes these routes through Fastify and composes provider clients from environment configuration. A fixture is explicitly marked in its response. Manual execution returns calldata without broadcasting, and testnet execution requires the Asset Manager reader, operator credentials, and execution service.
 
 ## 8. Security model
 

@@ -4,13 +4,13 @@ Rhyvoq is an FXRP redemption failure recovery operator for Flare.
 
 It monitors redemption requests, checks the XRP payment window, prepares the FDC non-payment proof, and submits the documented redemption-default action for an authorized operator.
 
-Status: backend tasks 1 through 20 complete
+Status: backend runtime baseline complete, testnet evidence still pending
 Network: Coston2  
 Track: Flare Summer Signal, Interoperable Asset Products
 
 ## Current phase
 
-Backend implementation and verification are complete through Task 20. Frontend work remains deferred until the backend demo and testnet evidence are reviewed.
+The backend is wired first. Frontend work remains deferred until the configured provider flow and Coston2 evidence are reviewed.
 
 ## Documents
 
@@ -26,9 +26,9 @@ Rhyvoq must never claim a recovery, proof, or transaction without a real receipt
 
 ## Local setup
 
-Backend setup instructions will be added after the architecture and task plan are approved. Copy `.env.example` to `.env` and never commit the resulting file.
+Copy `.env.example` to `.env` and never commit the resulting file. `DATABASE_PATH` defaults to `./data/rhyvoq.db`, and `LOG_OPERATIONS=true` prints structured mutation records for a testnet demo.
 
-Run the backend checks with `pnpm test` and `pnpm build`. Start the API with `pnpm start`, then use the routes in [Architecture](docs/ARCHITECTURE.md) with curl. The fixture endpoint is labelled and intended for local or testnet testing only.
+Run the backend checks with `pnpm test`, `pnpm typecheck`, and `pnpm build`. Start the API with `pnpm start`, then use the routes in [Architecture](docs/ARCHITECTURE.md) with curl. The fixture endpoint is labelled and intended for local or testnet testing only.
 
 When `COSTON2_RPC_URL` is configured, verify the network before starting provider work:
 
@@ -39,6 +39,22 @@ The command must return Coston2 chain ID `114`.
 Verify the official Coston2 FXRP Asset Manager and token configuration:
 
 `pnpm verify:fxrp`
+
+## Curl smoke flow
+
+Check health:
+
+`curl http://127.0.0.1:3000/health`
+
+Load a labelled local fixture:
+
+`curl -X POST http://127.0.0.1:3000/fixtures/redemption -H 'content-type: application/json' -H 'idempotency-key: fixture-1' -d '{}'`
+
+For a configured Coston2 node, ingest real `RedemptionRequested` events and classify their deadline:
+
+`curl -X POST http://127.0.0.1:3000/ingest -H 'content-type: application/json' -H 'idempotency-key: ingest-1' -d '{"fromBlock":"1000","toBlock":"1030","currentUnderlyingBlock":"1030","currentUnderlyingTimestamp":"1700000200"}'`
+
+The payment, FDC proof, prepare, and execute routes require their corresponding provider settings. Manual mode prepares calldata but never broadcasts a transaction. Testnet operator mode also requires an allowlisted operator key.
 
 ## Verified toolchain
 
@@ -56,4 +72,4 @@ TypeScript is installed as a project dependency rather than globally.
 
 ## License
 
-To be selected before the first public release.
+MIT. See [LICENSE](LICENSE).

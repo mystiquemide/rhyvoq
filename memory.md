@@ -8,7 +8,7 @@ Hackathon: Flare Summer Signal
 Track: Interoperable Asset Products  
 Target network: Coston2  
 Deadline: August 14, 2026 at 20:59 UTC, based on the supplied hackathon brief  
-Current stage: Phase 1 PRD draft  
+Current stage: Backend remediation and live Coston2 smoke phase
 Repository: https://github.com/mystiquemide/rhyvoq
 
 Rhyvoq monitors FXRP redemption requests, checks the payment window and XRP payment reference, prepares the FDC `ReferencedPaymentNonexistence` proof, and submits the documented `redemptionPaymentDefault` action for an authorized operator.
@@ -19,18 +19,15 @@ The project name is provisional. Naming research found Rhyvoq provisionally clea
 
 ## ACTIVE WORK
 
-- Phase 1: Research and PRD.
-- PRD drafted at `docs/PRD.md`.
-- Waiting for explicit approval before Phase 2.
-- No application code has been written.
-- No contracts have been deployed.
-- No wallet keys or external credentials are configured.
-- No production or public deployment is authorized.
+- Backend-first implementation is wired and under audit remediation.
+- Frontend remains deferred until the backend has live provider evidence.
+- No contracts have been deployed by Rhyvoq.
+- No wallet keys or external credentials are stored in the repository.
+- No production deployment is authorized.
 
 Critical unknowns:
 
-- FDC attestation request and proof retrieval flow.
-- FDC attestation request and proof retrieval flow.
+- Live FDC attestation request and proof retrieval flow.
 - Availability of a controlled failed-redemption fixture.
 - Operator approval versus autonomous execution.
 
@@ -182,3 +179,11 @@ Added durable SQLite operation reservations and response replay, conflict handli
 ### 2026-08-01 15:23 UTC | Task 20 complete: structured logging and evidence export
 
 Added durable state transitions, operation duration and result codes, transaction hash capture, production JSON operation logging, and GET /incidents/:id/evidence. Full test suite, TypeScript build, and live curl smoke checks passed.
+
+### 2026-08-01 16:12 UTC | Audit remediation checkpoint 1
+
+Composition root and durable runtime wiring committed as 2ee2406 and pushed. The server now builds configured Coston2, XRPL, FDC, proof, ingestion, and execution adapters, uses file-backed SQLite from DATABASE_PATH, and exposes POST /ingest with deadline classification. Validation: pnpm build and pnpm test passed with 55 tests.
+
+### 2026-08-01 16:12 UTC | Audit remediation checkpoint 2
+
+Protocol and evidence hardening added. feeUBA is persisted and subtracted from valueUBA for XRPL matching and FDC requests, destinationAddressHash is derived from the incident address, confirmed proofs are validated before storage, nested XRPL errors are surfaced, and failed executions are excluded from RedemptionDefault evidence. CI, MIT license, curl smoke documentation, and protocol semantics references added. Validation: pnpm typecheck, pnpm build, and pnpm test passed with 61 tests.

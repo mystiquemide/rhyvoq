@@ -62,6 +62,13 @@ function objectBody(value: unknown): RouteBody {
   return value as RouteBody;
 }
 
+function readField(value: unknown, field: string): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  return (value as Record<string, unknown>)[field];
+}
+
 function stringField(value: unknown, field: string, fallback?: string): string {
   if (value === undefined && fallback !== undefined) {
     return fallback;
@@ -152,6 +159,9 @@ function activeExecutionStatus(status: string | undefined): ExecutionContext["ex
 function paymentInput(incident: IncidentRecord, body: RouteBody): PaymentMatchInput {
   const min = bigintField(body.ledgerIndexMin, "ledgerIndexMin", incident.firstUnderlyingBlock);
   const max = bigintField(body.ledgerIndexMax, "ledgerIndexMax", incident.lastUnderlyingBlock);
+  if (min !== incident.firstUnderlyingBlock || max !== incident.lastUnderlyingBlock) {
+    throw new Error("ledger range does not match the persisted redemption window");
+  }
   const expectedAmount = redemptionPaymentAmount(incident.valueUBA, incident.feeUBA);
   const suppliedAmount = body.expectedAmountDrops === undefined
     ? expectedAmount
@@ -163,20 +173,34 @@ function paymentInput(incident: IncidentRecord, body: RouteBody): PaymentMatchIn
   if (destination !== incident.underlyingAddress) {
     throw new Error("destination does not match the persisted redemption incident");
   }
+  const expectedReference = bytes32Field(
+    body.expectedPaymentReference,
+    "expectedPaymentReference",
+    incident.paymentReference as Hex,
+  );
+  if (expectedReference.toLowerCase() !== incident.paymentReference.toLowerCase()) {
+    throw new Error("expectedPaymentReference does not match the persisted redemption incident");
+  }
   return {
     destination,
     ledgerIndexMin: safeLedgerIndex(min, "ledgerIndexMin"),
     ledgerIndexMax: safeLedgerIndex(max, "ledgerIndexMax"),
     expectedAmountDrops: expectedAmount,
-    expectedPaymentReference: bytes32Field(
-      body.expectedPaymentReference,
-      "expectedPaymentReference",
-      incident.paymentReference as Hex,
-    ),
+    expectedPaymentReference: expectedReference,
   };
 }
 
 function proofRequestBody(incident: IncidentRecord, body: RouteBody): ReferencedPaymentNonexistenceRequestBody {
+  const minimalBlockNumber = bigintField(body.minimalBlockNumber, "minimalBlockNumber", incident.firstUnderlyingBlock);
+  const deadlineBlockNumber = bigintField(body.deadlineBlockNumber, "deadlineBlockNumber", incident.lastUnderlyingBlock);
+  const deadlineTimestamp = bigintField(body.deadlineTimestamp, "deadlineTimestamp", incident.lastUnderlyingTimestamp);
+  if (
+    minimalBlockNumber !== incident.firstUnderlyingBlock
+    || deadlineBlockNumber !== incident.lastUnderlyingBlock
+    || deadlineTimestamp !== incident.lastUnderlyingTimestamp
+  ) {
+    throw new Error("FDC deadline fields do not match the persisted redemption window");
+  }
   const destinationAddressHash = hashXrplAddress(incident.underlyingAddress);
   if (body.destinationAddressHash !== undefined) {
     const suppliedDestinationAddressHash = bytes32Field(body.destinationAddressHash, "destinationAddressHash");
@@ -188,17 +212,21 @@ function proofRequestBody(incident: IncidentRecord, body: RouteBody): Referenced
   if (body.amount !== undefined && bigintField(body.amount, "amount") !== amount) {
     throw new Error("amount does not match the persisted redemption value minus fee");
   }
+  const standardPaymentReference = bytes32Field(
+    body.standardPaymentReference,
+    "standardPaymentReference",
+    incident.paymentReference as Hex,
+  );
+  if (standardPaymentReference.toLowerCase() !== incident.paymentReference.toLowerCase()) {
+    throw new Error("standardPaymentReference does not match the persisted redemption incident");
+  }
   return {
-    minimalBlockNumber: bigintField(body.minimalBlockNumber, "minimalBlockNumber", incident.firstUnderlyingBlock),
-    deadlineBlockNumber: bigintField(body.deadlineBlockNumber, "deadlineBlockNumber", incident.lastUnderlyingBlock),
-    deadlineTimestamp: bigintField(body.deadlineTimestamp, "deadlineTimestamp", incident.lastUnderlyingTimestamp),
+    minimalBlockNumber,
+    deadlineBlockNumber,
+    deadlineTimestamp,
     destinationAddressHash,
     amount,
-    standardPaymentReference: bytes32Field(
-      body.standardPaymentReference,
-      "standardPaymentReference",
-      incident.paymentReference as Hex,
-    ),
+    standardPaymentReference,
     checkSourceAddresses: false,
     sourceAddressesRoot: `0x${"00".repeat(32)}`,
   };
@@ -367,18 +395,12 @@ export function buildApp(
       responsePayload = JSON.stringify(parsed);
     }
     const result = parsed.error ? String(parsed.error) : reply.statusCode >= 400 ? "HTTP_ERROR" : "OK";
-    const nestedResult = parsed.result;
-    const nestedExecution = parsed.execution;
-    const txHashValue = nestedResult && typeof nestedResult === "object" && "txHash" in nestedResult
-      ? (nestedResult as { txHash: unknown }).txHash
-      : nestedExecution && typeof nestedExecution === "object" && "txHash" in nestedExecution
-        ? (nestedExecution as { txHash: unknown }).txHash
-        : null;
+    const nestedResult = readField(parsed, "result");
+    const nestedExecution = readField(parsed, "execution");
+    const txHashValue = readField(nestedResult, "txHash") ?? readField(nestedExecution, "txHash");
     const txHash = typeof txHashValue === "string" ? txHashValue : null;
-    const incidentValue = parsed.incident;
-    const stateTo = incidentValue && typeof incidentValue === "object" && "status" in incidentValue
-      ? String((incidentValue as { status: unknown }).status)
-      : null;
+    const stateValue = readField(readField(parsed, "incident"), "status");
+    const stateTo = stateValue === undefined || stateValue === null ? null : String(stateValue);
     const completed = database.completeOperation(state.operationKey, {
       status: reply.statusCode >= 400 ? "FAILED" : "COMPLETED",
       stateTo,
@@ -594,6 +616,10 @@ export function buildApp(
           ? Number(request.query.proofRequestId)
           : requests.at(-1)?.id;
         if (selected !== undefined) {
+          const selectedRequest = database.getProofRequestById(selected);
+          if (selectedRequest.incidentId !== id) {
+            throw new Error("Proof request does not belong to the incident");
+          }
           await dependencies.proofPoller.poll(selected);
           const current = database.getProofRequestById(selected);
           database.updateIncidentStatus(

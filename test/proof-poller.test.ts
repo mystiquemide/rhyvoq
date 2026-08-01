@@ -92,4 +92,51 @@ describe("proof state persistence and polling", () => {
     reopened.close();
     rmSync(directory, { recursive: true, force: true });
   });
+
+  it("rejects a confirmed proof whose request body does not match the incident", async () => {
+    const database = new RhyvoqDatabase();
+    const incident = database.createIncident({
+      chainId: 114,
+      assetManagerAddress: "0xc1Ca88b937d0b528842F95d5731ffB586f4fbDFA",
+      redemptionRequestId: 43n,
+      agentVault: "0x1111111111111111111111111111111111111111",
+      redeemer: "0x2222222222222222222222222222222222222222",
+      underlyingAddress: "rExampleXrpAddress",
+      paymentReference: `0x${"44".repeat(32)}`,
+      valueUBA: 1_000_000n,
+      feeUBA: 0n,
+      firstUnderlyingBlock: 100n,
+      lastUnderlyingBlock: 200n,
+      lastUnderlyingTimestamp: 1_700_000_100n,
+      status: "ELIGIBLE_FOR_PROOF",
+    });
+    const request = database.createProofRequest({
+      incidentId: incident.id,
+      attestationType: "ReferencedPaymentNonexistence",
+      requestPayloadHash: "0xrequest-hash",
+      votingRoundId: 10n,
+      requestBytes: "0x1234",
+      status: "PENDING",
+    });
+    const provider: FdcProofProvider = {
+      async pollReferencedPaymentNonexistence() {
+        return {
+          status: "CONFIRMED" as const,
+          proof: {
+            ...proof,
+            data: {
+              ...proof.data,
+              requestBody: { ...proof.data.requestBody, amount: 999_999n },
+            },
+          },
+          rawPayload: "{\"proof\":true}",
+        };
+      },
+    };
+
+    const rejected = await new ProofStatePoller(database, provider).poll(request.id);
+    expect(rejected.status).toBe("FAILED");
+    expect(rejected.proofPayload).toBeNull();
+    database.close();
+  });
 });

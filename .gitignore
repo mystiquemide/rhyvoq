@@ -5,9 +5,9 @@ build/
 .env.*
 !.env.example
 coverage/
+data/
 .turbo/
 .next/
 *.log
 *.local
 .DS_Store
-

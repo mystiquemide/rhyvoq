@@ -3,6 +3,8 @@ import type { Address, Hex } from "viem";
 import { buildApp, type StructuredOperationLogEntry } from "../src/app.js";
 import type { AppConfig } from "../src/config.js";
 import { hashXrplAddress } from "../src/domain/xrpl-address.js";
+import { RedemptionIngestor } from "../src/ingestion/redemption-ingestor.js";
+import type { RedemptionRequestedEvent } from "../src/protocol/asset-manager-reader.js";
 import { FXRP_ASSET_MANAGER_COSTON2 } from "../src/protocol/fxrp.js";
 import { ExecutionService } from "../src/services/execution.js";
 import { ExecutionLock } from "../src/services/execution-lock.js";
@@ -170,8 +172,151 @@ describe("incident API routes", () => {
       .toBe(503);
     expect((await app.inject({ method: "POST", url: `/incidents/${id}/proof-request`, payload: {} })).statusCode)
       .toBe(503);
+    expect((await app.inject({ method: "POST", url: "/incidents/999/payment-check", payload: {} })).statusCode)
+      .toBe(400);
 
     await app.close();
+  });
+
+  it("uses the net redemption amount for XRPL matching and FDC requests", async () => {
+    const database = new RhyvoqDatabase();
+    let observedProofAmount: bigint | undefined;
+    const app = buildApp(config, {
+      database,
+      paymentProvider: {
+        async listPayments() {
+          return [{
+            hash: "B".repeat(64),
+            ledgerIndex: 150,
+            destination: "rFixtureXrpAddress",
+            amountDrops: 990_000n,
+            deliveredAmountDrops: 990_000n,
+            transactionResult: "tesSUCCESS",
+            validated: true,
+            memos: [{ memoData: "44".repeat(32), memoType: null, memoFormat: null }],
+          }];
+        },
+      },
+      fdcRequestProvider: {
+        async prepareReferencedPaymentNonexistence(requestBody) {
+          observedProofAmount = requestBody.amount;
+          return {
+            status: "VALID" as const,
+            attestationType: `0x${"11".repeat(32)}` as Hex,
+            sourceId: `0x${"22".repeat(32)}` as Hex,
+            requestBody,
+            abiEncodedRequest: "0x1234" as Hex,
+          };
+        },
+      },
+    });
+
+    const fixture = await app.inject({
+      method: "POST",
+      url: "/fixtures/redemption",
+      headers: { "idempotency-key": "net-amount-fixture" },
+      payload: { redemptionRequestId: "2", valueUBA: "1000000", feeUBA: "10000" },
+    });
+    const incidentId = fixture.json().incident.id as number;
+    const payment = await app.inject({
+      method: "POST",
+      url: `/incidents/${incidentId}/payment-check`,
+      headers: { "idempotency-key": "net-amount-payment" },
+      payload: {},
+    });
+    expect(payment.statusCode).toBe(200);
+    expect(payment.json().result.status).toBe("MATCHED");
+
+    const proofRequest = await app.inject({
+      method: "POST",
+      url: `/incidents/${incidentId}/proof-request`,
+      headers: { "idempotency-key": "net-amount-proof" },
+      payload: { votingRoundId: "10" },
+    });
+    expect(proofRequest.statusCode).toBe(201);
+    expect(observedProofAmount).toBe(990000n);
+
+    await app.close();
+    database.close();
+  });
+
+  it("ingests events and runs deadline classification", async () => {
+    const database = new RhyvoqDatabase();
+    const event: RedemptionRequestedEvent = {
+      agentVault: "0x1111111111111111111111111111111111111111" as Address,
+      redeemer: "0x2222222222222222222222222222222222222222" as Address,
+      requestId: 7n,
+      paymentAddress: "rIngestedAddress",
+      valueUBA: 1_000_000n,
+      feeUBA: 10_000n,
+      firstUnderlyingBlock: 100n,
+      lastUnderlyingBlock: 200n,
+      lastUnderlyingTimestamp: 1_700_000_100n,
+      paymentReference: `0x${"66".repeat(32)}` as Hex,
+      executor: operator,
+      executorFeeNatWei: 0n,
+      blockNumber: 500n,
+      transactionHash: `0x${"bb".repeat(32)}` as Hex,
+      logIndex: 0,
+    };
+    const ingestor = new RedemptionIngestor(database, {
+      async getRedemptionRequestedEvents() {
+        return [event];
+      },
+    });
+    const app = buildApp(config, { database, redemptionIngestor: ingestor });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/ingest",
+      headers: { "idempotency-key": "ingest-test" },
+      payload: {
+        fromBlock: "500",
+        toBlock: "500",
+        currentUnderlyingBlock: "201",
+        currentUnderlyingTimestamp: "1700000101",
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().incidents[0].status).toBe("ELIGIBLE_FOR_PROOF");
+
+    await app.close();
+    database.close();
+  });
+
+  it("does not report a reverted execution as a RedemptionDefault event", async () => {
+    const database = new RhyvoqDatabase();
+    const incident = database.createIncident({
+      chainId: 114,
+      assetManagerAddress: FXRP_ASSET_MANAGER_COSTON2,
+      redemptionRequestId: 8n,
+      agentVault: "0x1111111111111111111111111111111111111111",
+      redeemer: "0x2222222222222222222222222222222222222222",
+      underlyingAddress: "rFailedAddress",
+      paymentReference: `0x${"77".repeat(32)}`,
+      valueUBA: 1_000_000n,
+      feeUBA: 0n,
+      firstUnderlyingBlock: 100n,
+      lastUnderlyingBlock: 200n,
+      lastUnderlyingTimestamp: 1_700_000_100n,
+      status: "EXECUTION_FAILED",
+    });
+    database.createExecution({
+      incidentId: incident.id,
+      executorAddress: operator,
+      mode: "testnet_operator_key",
+      txHash: `0x${"cc".repeat(32)}`,
+      status: "FAILED",
+      failureCode: "TRANSACTION_REVERTED",
+    });
+    const app = buildApp(config, { database });
+
+    const response = await app.inject({ method: "GET", url: `/incidents/${incident.id}/evidence` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().events).not.toContainEqual(expect.objectContaining({ name: "RedemptionDefault" }));
+
+    await app.close();
+    database.close();
   });
 
   it("replays an idempotent result and serializes different keys through one execution lock", async () => {
