@@ -14,6 +14,7 @@ export const FXRP_ASSET_MANAGER_ABI = parseAbi([
   "function controllerAttached() view returns (bool)",
   "function emergencyPaused() view returns (bool)",
   "function redemptionRequestInfo(uint256) view returns ((uint64 redemptionRequestId,uint8 status,address agentVault,address redeemer,string paymentAddress,bytes32 paymentReference,uint128 valueUBA,uint128 feeUBA,uint16 poolFeeShareBIPS,uint64 firstUnderlyingBlock,uint64 lastUnderlyingBlock,uint64 lastUnderlyingTimestamp,uint64 timestamp,bool poolSelfClose,bool transferToCoreVault,address executor,uint256 executorFeeNatWei))",
+  "function redemptionPaymentDefault((bytes32,bytes32,uint64,uint64,(uint64,uint64,uint64,bytes32,uint256,bytes32,bool,bytes32),(uint64,uint64,uint64)),uint256)",
   "event RedemptionRequested(address indexed agentVault,address indexed redeemer,uint256 indexed requestId,string paymentAddress,uint256 valueUBA,uint256 feeUBA,uint256 firstUnderlyingBlock,uint256 lastUnderlyingBlock,uint256 lastUnderlyingTimestamp,bytes32 paymentReference,address executor,uint256 executorFeeNatWei)",
   "event RedemptionDefault(address indexed agentVault,address indexed redeemer,uint256 indexed requestId,uint256 redemptionAmountUBA,uint256 redeemedVaultCollateralWei,uint256 redeemedPoolCollateralWei)",
 ] as const);

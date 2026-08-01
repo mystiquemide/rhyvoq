@@ -87,6 +87,10 @@ Task 6 verifies the official Coston2 FXRP Asset Manager, FTestXRP token, Asset M
 
 Task 7 passed. The typed reader normalizes `RedemptionRequested` logs, reads `redemptionRequestInfo`, maps the six official status enum values, rejects incomplete logs and unknown statuses, and chunks Coston2 log queries to 30 blocks. Fixture tests passed. Live Coston2 verification found 14 events across 1,000 blocks and decoded request `42598332` as `SUCCESSFUL`.
 
+### 2026-08-01 | Default transaction encoder
+
+Task 8 passed. The builder encodes the official nested `ReferencedPaymentNonexistence` proof and redemption request ID for `redemptionPaymentDefault`, enforces XRP source-address settings, returns the verified Asset Manager target with zero native value, and does not submit transactions. Calldata decode tests and the full 15-test suite passed.
+
 ### 2026-08-01 14:12 UTC | FXRP contract verification
 
 Task 6 passed. Official Coston2 FXRP Asset Manager and FTestXRP addresses, deployed bytecode, read functions, and RedemptionRequested plus RedemptionDefault event ABI verified. pnpm build, 10 Vitest tests, and live pnpm verify:fxrp passed.
@@ -94,3 +98,7 @@ Task 6 passed. Official Coston2 FXRP Asset Manager and FTestXRP addresses, deplo
 ### 2026-08-01 14:18 UTC | Asset Manager read adapter
 
 Task 7 passed. Typed RedemptionRequested event and redemptionRequestInfo reader added with 30-block Coston2 log chunking. pnpm build, 13 Vitest tests, and live verify:reader passed with 14 events and request 42598332 decoded as SUCCESSFUL.
+
+### 2026-08-01 14:24 UTC | Default transaction encoder
+
+Task 8 passed. Typed redemptionPaymentDefault calldata builder added with official nested ReferencedPaymentNonexistence proof tuple. Source-address settings are enforced, no transaction is submitted, pnpm build and 15 Vitest tests passed.

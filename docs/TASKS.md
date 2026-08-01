@@ -62,11 +62,11 @@ Status: DONE
 Critical path  
 Done when: The adapter reads redemption events and request state using typed calls and passes fixture tests.
 
-Task 8: Implement default-action transaction builder  
+Task 8: Implement default-action transaction builder
 Owner: Backend  
 Complexity: M  
 Depends on: Task 6  
-Status: TODO  
+Status: DONE
 Critical path  
 Done when: The adapter builds a correctly encoded `redemptionPaymentDefault` transaction request without submitting it.
 

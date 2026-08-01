@@ -19,7 +19,7 @@ The adapter includes these read functions:
 - `controllerAttached()`
 - `emergencyPaused()`
 
-It also includes the official `RedemptionRequested` and `RedemptionDefault` event signatures. The default transaction builder remains a later task because `redemptionPaymentDefault` takes a structured FDC proof.
+It also includes the official `RedemptionRequested` and `RedemptionDefault` event signatures, plus the nested proof tuple for `redemptionPaymentDefault`.
 
 ## Verification command
 
