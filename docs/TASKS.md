@@ -136,7 +136,7 @@ Task 17: Build transaction execution service
 Owner: Backend  
 Complexity: M  
 Depends on: Tasks 8, 9, and 16  
-Status: TODO  
+Status: DONE
 Critical path  
 Done when: Manual preparation and restricted Coston2 operator-key execution both enforce network, authorization, and replay checks.
 

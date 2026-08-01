@@ -13,6 +13,8 @@ The backend owns monitoring, state reconciliation, XRP payment verification, FDC
 
 The first implementation uses TypeScript on Node.js with Fastify, `viem`, `xrpl`, Zod, and SQLite for local persistence. The exact package versions and provider APIs must be verified during setup.
 
+The execution service accepts a verified request state and FDC proof, rebuilds the exact `redemptionPaymentDefault` calldata, and runs the invariant checks again immediately before signing. Manual mode returns the transaction request only. Testnet operator-key mode requires a Coston2 chain ID, a configured operator address, and a signing wallet whose derived address matches that allowlist.
+
 ## 2. System boundaries
 
 ### Rhyvoq owns

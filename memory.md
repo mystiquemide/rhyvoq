@@ -166,3 +166,7 @@ Task 15 passed. Typed testXRP Flare verifier provider validates and prepares Ref
 ### 2026-08-01 15:03 UTC | FDC proof persistence and polling
 
 Task 16 passed. DA Layer proof polling now handles pending, confirmed, and failed states with lossless uint64 parsing. Proof payload, hash, request bytes, and voting round persist across database reopen. Task 8 proof ABI corrected to include merkleProof plus response data. pnpm build and 46 Vitest tests passed.
+
+### 2026-08-01 15:12 UTC | Task 17 complete: transaction execution service
+
+Added manual transaction preparation and restricted Coston2 operator-key execution with network, contract target, operator authorization, replay, and receipt-status checks. Added injected execution tests and verified 51 tests plus TypeScript build.
