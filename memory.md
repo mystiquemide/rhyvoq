@@ -115,6 +115,10 @@ Task 13 passed. The JSON-RPC `account_tx` provider queries destination accounts 
 
 Task 14 passed. The matcher now verifies destination, ledger range, validated `tesSUCCESS`, delivered XRP amount, and one exact 32-byte memo reference, with explicit failure statuses and a no-payment result. Build and 38 tests passed.
 
+### 2026-08-01 | FDC request provider
+
+Task 15 passed. The typed FDC verifier provider validates and prepares `ReferencedPaymentNonexistence` requests for `testXRP`, returns exact ABI-encoded request bytes, rejects invalid XRP source-address settings, and keeps submission separate from preparation. Build and 42 tests passed.
+
 ### 2026-08-01 14:12 UTC | FXRP contract verification
 
 Task 6 passed. Official Coston2 FXRP Asset Manager and FTestXRP addresses, deployed bytecode, read functions, and RedemptionRequested plus RedemptionDefault event ABI verified. pnpm build, 10 Vitest tests, and live pnpm verify:fxrp passed.
@@ -150,3 +154,7 @@ Task 13 passed. JSON-RPC account_tx provider added with ledger-range filtering, 
 ### 2026-08-01 14:49 UTC | XRPL payment matching
 
 Task 14 passed. Payment matcher verifies destination, ledger range, validation, tesSUCCESS, delivered XRP amount, and exact 32-byte memo reference. pnpm build, 38 Vitest tests, and live provider-to-matcher verification passed.
+
+### 2026-08-01 14:56 UTC | FDC request provider
+
+Task 15 passed. Typed testXRP Flare verifier provider validates and prepares ReferencedPaymentNonexistence requests, returns VALID ABI bytes, and keeps submission separate. pnpm build, 42 Vitest tests, and live verifier verification passed.

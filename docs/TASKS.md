@@ -117,11 +117,11 @@ Status: DONE
 Critical path  
 Done when: Positive, wrong-destination, wrong-amount, wrong-reference, and no-payment fixtures classify correctly.
 
-Task 15: Implement FDC request provider interface  
+Task 15: Implement FDC request provider interface
 Owner: Backend  
 Complexity: M  
 Depends on: Tasks 7, 12, and 14  
-Status: TODO  
+Status: DONE
 Critical path  
 Done when: The provider creates a `ReferencedPaymentNonexistence` request with all required parameters.
 
