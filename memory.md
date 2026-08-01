@@ -207,3 +207,7 @@ The generated operator address was funded from the Coston2 faucet. Read-only RPC
 ### 2026-08-01 16:41 UTC | Live FDC submission and proof polling
 
 Added explicit proof-submit route, dynamic Coston2 Contract Registry resolution for FDC Hub, fee configuration, and Relay, durable submission receipt metadata, split FDC verifier and DA URLs, and transient DA 400 handling. Validation: pnpm typecheck, pnpm build, and pnpm test passed with 63 tests. Live Coston2 request 0x649ff5a88d2882b0144045c406ec651b21dd9c64cec3ac2620a79b3329040e3f reached proof-confirmed round 1413024. Fresh request 0xc4e0031811dad418a8d2234d800040c9a499837da616ce60d45eccac111ef5ea persisted block timestamp 1785602470 across restart. No redemption-default transaction was broadcast.
+
+### 2026-08-01 17:33 UTC | Frontend wireframe and receipt event verification
+
+Added docs/FRONTEND-WIREFRAME.md with five screens and operational states. Execution now requires a matching RedemptionDefault event from the verified Coston2 Asset Manager before storing CONFIRMED or exposing final evidence. Validation: pnpm typecheck, pnpm build, and pnpm test passed with 64 tests. Checkpoint commit 803b43b pushed to origin/main.
