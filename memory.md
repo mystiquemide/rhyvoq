@@ -70,3 +70,7 @@ Task 2 passed. Node v22.23.0, npm 10.9.8, pnpm 11.8.0, curl 8.5.0, Docker 29.1.3
 ### 2026-08-01 14:03 UTC | Backend foundation
 
 Task 3 passed. Fastify TypeScript service created with GET /health. pnpm build passed, Vitest health test passed, and curl against the live server returned status ok with chain ID 114.
+
+### 2026-08-01 14:06 UTC | Environment validation
+
+Task 4 passed. Unsafe operator-key mode rejects missing credentials without exposing values. Runtime config strips FDC and operator secrets. pnpm build, four Vitest tests, and curl startup checks passed.

@@ -10,12 +10,49 @@ const environmentSchema = z.object({
   XRPL_RPC_URL: z.string().url().optional(),
   XRPL_WSS_URL: z.string().url().optional(),
   FDC_API_URL: z.string().url().optional(),
+  FDC_API_KEY: z.string().min(1).optional(),
+  OPERATOR_ADDRESS: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional(),
+  OPERATOR_PRIVATE_KEY: z.string().regex(/^0x[a-fA-F0-9]{64}$/).optional(),
+}).superRefine((values, context) => {
+  if (values.EXECUTION_MODE !== "testnet_operator_key") {
+    return;
+  }
+
+  if (!values.OPERATOR_ADDRESS) {
+    context.addIssue({
+      code: "custom",
+      path: ["OPERATOR_ADDRESS"],
+      message: "is required when EXECUTION_MODE is testnet_operator_key",
+    });
+  }
+
+  if (!values.OPERATOR_PRIVATE_KEY) {
+    context.addIssue({
+      code: "custom",
+      path: ["OPERATOR_PRIVATE_KEY"],
+      message: "is required when EXECUTION_MODE is testnet_operator_key",
+    });
+  }
 });
 
-export type AppConfig = z.infer<typeof environmentSchema>;
+type ParsedEnvironment = z.infer<typeof environmentSchema>;
+export type AppConfig = Omit<ParsedEnvironment, "FDC_API_KEY" | "OPERATOR_PRIVATE_KEY">;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  return environmentSchema.parse(env);
+  const result = environmentSchema.safeParse(env);
+
+  if (!result.success) {
+    const fields = result.error.issues.map((issue) => issue.path.join(".") || "environment");
+    throw new Error(`Invalid environment configuration: ${[...new Set(fields)].join(", ")}`);
+  }
+
+  const {
+    FDC_API_KEY: _fdcApiKey,
+    OPERATOR_PRIVATE_KEY: _operatorPrivateKey,
+    ...safeConfig
+  } = result.data;
+
+  return safeConfig;
 }
 
 export function providerConfiguration(config: AppConfig) {
