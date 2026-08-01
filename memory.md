@@ -66,3 +66,7 @@ Architecture, deferred frontend design, and backend-first task plan added. No ap
 ### 2026-08-01 14:01 UTC | Toolchain verification
 
 Task 2 passed. Node v22.23.0, npm 10.9.8, pnpm 11.8.0, curl 8.5.0, Docker 29.1.3, GitHub CLI 2.45.0, and Git 2.43.0 verified. Worktree was clean before the checkpoint.
+
+### 2026-08-01 14:03 UTC | Backend foundation
+
+Task 3 passed. Fastify TypeScript service created with GET /health. pnpm build passed, Vitest health test passed, and curl against the live server returned status ok with chain ID 114.
